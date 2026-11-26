@@ -110,10 +110,11 @@ Implemented in `TelemetryIngestionService` (transport-independent; see ADR-004).
 4. **Duplicate** (`drone_id, message_id` already stored) → no-op, still success. Retries by the sender are safe (idempotent).
 5. **Persist** every valid, non-duplicate message to `telemetry_records`, including late ones (history value).
 6. **Out-of-order:** if `recorded_at` is older than `drone_states.last_telemetry_at`, the current state is **not** updated and nothing is broadcast.
-7. **Flight boundaries are derived by the server** from status transitions:
-   - `Idle → TakingOff`: open a new flight, set `current_flight_id`.
-   - `Landing → Idle`: close the flight (`ended_at`, `Completed`), clear `current_flight_id`.
+7. **Flight boundaries are derived by the server** from the reported status and the current state (state-based, not transition-based, so missed messages and a missing previous state are handled):
+   - Status is not `Idle` and there is no `current_flight_id` → open a new flight, set `current_flight_id`. This also covers the first message for a drone that has no state yet and a flight whose `TakingOff` message was lost.
+   - Status is `Idle` and there is a `current_flight_id` → close the flight (`ended_at`, `Completed`), clear `current_flight_id`.
    - The device never sends a flight id; it reports what it is doing, the server keeps the records.
+   - A drone has no `drone_states` row until its first telemetry message; the API returns `state: null` until then. No state is seeded.
 8. **Update current state** in `drone_states`, set `connectivity_status = Online`, increment `version`.
 9. **Broadcast** the full state via SignalR only to clients permitted to see that drone.
 
