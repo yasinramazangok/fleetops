@@ -15,8 +15,10 @@ builder.Services.AddDbContext<AppDbContext>(options => options
 
 var app = builder.Build();
 
+await app.InitializeDatabaseAsync();
+
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program;

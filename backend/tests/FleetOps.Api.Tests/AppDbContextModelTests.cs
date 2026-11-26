@@ -1,13 +1,12 @@
 using FleetOps.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit.Abstractions;
 
 namespace FleetOps.Api.Tests;
 
-public sealed class AppDbContextModelTests(WebApplicationFactory<Program> factory, ITestOutputHelper output)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class AppDbContextModelTests(FleetOpsApiFactory factory, ITestOutputHelper output)
+    : IClassFixture<FleetOpsApiFactory>
 {
     [Fact]
     public void AppDbContext_model_builds()

@@ -1,12 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-
 namespace FleetOps.Api.Tests;
 
-public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointTests(FleetOpsApiFactory factory)
+    : IClassFixture<FleetOpsApiFactory>
 {
     [Fact]
     public async Task Get_health_returns_200_with_status_ok()

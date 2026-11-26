@@ -58,7 +58,7 @@ Components never reference each other's code. They communicate only through the 
 
 **Data and time**
 - All timestamps UTC (`DateTimeOffset` / `timestamptz`).
-- Migrations and seed run automatically only in Development.
+- Migrations and seed run automatically only in Development. Seed creates users, drones and assignments only — no drone_states; a drone has no state until its first telemetry.
 
 **Code style**
 - English for code, comments, commit messages and docs.

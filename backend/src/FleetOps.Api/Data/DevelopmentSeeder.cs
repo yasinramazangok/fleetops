@@ -1,0 +1,82 @@
+using FleetOps.Api.Data.Entities;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace FleetOps.Api.Data;
+
+/// <summary>
+/// Demo data for Development: users, drones and assignments.
+/// No drone states are seeded — a drone has no state until its first telemetry arrives.
+/// </summary>
+public static class DevelopmentSeeder
+{
+    // Demo credential, documented in the README. Not a secret.
+    private const string DemoPassword = "FleetOps123!";
+    private const string DroneModel = "Agri Sprayer X";
+
+    /// <returns><c>true</c> if data was seeded; <c>false</c> if users already existed.</returns>
+    public static async Task<bool> SeedAsync(AppDbContext db, CancellationToken cancellationToken)
+    {
+        if (await db.Users.AnyAsync(cancellationToken))
+        {
+            return false;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var hasher = new PasswordHasher<User>();
+
+        User CreateUser(string email, string displayName, UserRole role)
+        {
+            var user = new User
+            {
+                Id = Guid.CreateVersion7(),
+                Email = email,
+                DisplayName = displayName,
+                PasswordHash = string.Empty,
+                Role = role,
+                CreatedAt = now,
+            };
+            user.PasswordHash = hasher.HashPassword(user, DemoPassword);
+            return user;
+        }
+
+        Drone CreateDrone(string serialNumber, string name, double homeLatitude, double homeLongitude) => new()
+        {
+            Id = Guid.CreateVersion7(),
+            SerialNumber = serialNumber,
+            Name = name,
+            Model = DroneModel,
+            HomeLatitude = homeLatitude,
+            HomeLongitude = homeLongitude,
+            CreatedAt = now,
+        };
+
+        DroneAssignment Assign(User user, Drone drone) => new()
+        {
+            UserId = user.Id,
+            DroneId = drone.Id,
+            AssignedAt = now,
+        };
+
+        var admin = CreateUser("admin@fleetops.local", "Fleet Admin", UserRole.Admin);
+        var operator1 = CreateUser("operator1@fleetops.local", "Operator One", UserRole.Operator);
+        var operator2 = CreateUser("operator2@fleetops.local", "Operator Two", UserRole.Operator);
+
+        // Farmland around 36.90N 34.90E; home points roughly 350–390 m apart.
+        var drone1 = CreateDrone("FO-UAV-0001", "UAV-01", 36.9000, 34.9000);
+        var drone2 = CreateDrone("FO-UAV-0002", "UAV-02", 36.9000, 34.9040);
+        var drone3 = CreateDrone("FO-UAV-0003", "UAV-03", 36.9035, 34.9000);
+        var drone4 = CreateDrone("FO-UAV-0004", "UAV-04", 36.9035, 34.9040);
+
+        db.Users.AddRange(admin, operator1, operator2);
+        db.Drones.AddRange(drone1, drone2, drone3, drone4);
+        db.DroneAssignments.AddRange(
+            Assign(operator1, drone1),
+            Assign(operator1, drone2),
+            Assign(operator2, drone3),
+            Assign(operator2, drone4));
+
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+}
