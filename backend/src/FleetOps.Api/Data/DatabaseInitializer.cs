@@ -26,7 +26,7 @@ public static class DatabaseInitializer
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         await db.Database.MigrateAsync(cancellationToken);
-        app.Logger.LogInformation("Database migrations applied.");
+        app.Logger.LogInformation("Database migrations checked and applied if pending.");
 
         var seeded = await DevelopmentSeeder.SeedAsync(db, cancellationToken);
         app.Logger.LogInformation(seeded

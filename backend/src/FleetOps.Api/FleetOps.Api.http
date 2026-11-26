@@ -1,0 +1,30 @@
+# Manual requests for local development.
+# Demo credentials only (Development seed, see DevelopmentSeeder) — not secrets, never valid outside Development.
+
+@baseUrl = http://localhost:5210
+
+### Health
+GET {{baseUrl}}/health
+
+### Login as admin (demo credentials)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@fleetops.local",
+  "password": "FleetOps123!"
+}
+
+### Current user (uses the token from the "login" request above; run it first)
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Login with wrong password (expected 401)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@fleetops.local",
+  "password": "wrong-password"
+}
