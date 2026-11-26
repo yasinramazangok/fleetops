@@ -1,23 +1,32 @@
+using System.Text.Json.Serialization;
+using FleetOps.Api.Common;
 using FleetOps.Api.Data;
+using FleetOps.Api.Features.Auth;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("FleetOps");
-if (string.IsNullOrWhiteSpace(connectionString))
-{
-    throw new InvalidOperationException("Connection string 'ConnectionStrings:FleetOps' is not configured.");
-}
+builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-builder.Services.AddDbContext<AppDbContext>(options => options
-    .UseNpgsql(connectionString)
+builder.Services.AddDbContext<AppDbContext>((services, options) => options
+    .UseNpgsql(services.GetRequiredService<IConfiguration>().GetConnectionString("FleetOps"))
     .UseSnakeCaseNamingConvention());
+
+builder.Services.AddAuthFeature(builder.Configuration);
 
 var app = builder.Build();
 
+app.ValidateStartupConfiguration();
 await app.InitializeDatabaseAsync();
 
+app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapAuthEndpoints();
 
 await app.RunAsync();
 

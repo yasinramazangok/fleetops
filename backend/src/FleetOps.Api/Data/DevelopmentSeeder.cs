@@ -1,3 +1,4 @@
+using FleetOps.Api.Common;
 using FleetOps.Api.Data.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +31,7 @@ public static class DevelopmentSeeder
             var user = new User
             {
                 Id = Guid.CreateVersion7(),
-                Email = email,
+                Email = EmailNormalizer.Normalize(email),
                 DisplayName = displayName,
                 PasswordHash = string.Empty,
                 Role = role,
