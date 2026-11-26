@@ -1,0 +1,96 @@
+# FleetOps — guidance for Claude Code
+
+FleetOps is a UAV fleet monitoring platform built as a five-day technical assignment: a backend service, a mobile app and a telemetry simulator. Telemetry is simulated. The goal is a **small, coherent, working, tested** solution — not an enterprise platform.
+
+Read before writing code:
+- `docs/architecture/data-model.md` — tables, telemetry ingestion rules, connectivity rules
+- `docs/architecture/api-contract.md` — ingestion endpoint, REST endpoints, SignalR events, reconnection behavior
+- `docs/decisions/ADR-*.md` — accepted decisions and their reasons
+
+These documents are the source of truth. **Do not change a decision silently.** If implementation reveals a problem with a decision, stop and explain it so the document can be updated first.
+
+## Stack
+
+| Part | Technology |
+|---|---|
+| Backend | ASP.NET Core, C#, .NET 10, Minimal APIs grouped per feature |
+| Database | PostgreSQL + EF Core (Npgsql), code-first migrations |
+| Real-time | SignalR hub `/hubs/fleet` |
+| Auth | JWT bearer (HS256), roles `Admin` / `Operator` + drone assignments |
+| Simulator | .NET 10 console app, sends telemetry over HTTP |
+| Mobile | React Native (Expo) + TypeScript, `@microsoft/signalr`, `react-native-maps` |
+| Tests | xUnit, `WebApplicationFactory`, Testcontainers (PostgreSQL) |
+| Local run | Docker Compose: postgres + backend + simulator |
+
+## Repository layout
+
+```
+backend/
+  src/FleetOps.Api/
+    Features/{Auth,Drones,Telemetry,Flights}/   endpoints (thin) + services (rules)
+    Realtime/                                     FleetHub
+    Data/                                         DbContext, entities, migrations, seed
+    Common/                                       access rule, errors, config checks
+  tests/FleetOps.Api.Tests/
+simulator/FleetOps.Simulator/
+mobile/
+docs/
+docker-compose.yml
+.env.example
+```
+
+Components never reference each other's code. They communicate only through the API contract.
+
+## Rules
+
+**Architecture**
+- Single backend project, feature folders (ADR-004). No Clean/Onion multi-project split, no generic repository layer, no MediatR, no AutoMapper.
+- Endpoints are thin: bind, authorize, call a service, map the result to HTTP. Business rules live in services. The SignalR hub contains no business rules.
+- `TelemetryIngestionService` must not depend on HTTP types (transport-independent).
+- Use `DbContext` directly in services. Use `version` on `drone_states` as an EF concurrency token.
+- One access rule (drone visibility per user) used by every REST query and by the hub when assigning groups. Filter in the database query. Not-permitted resources return `404`.
+
+**Security**
+- Never commit secrets. Configuration comes from environment variables; `.env` is git-ignored; keep `.env.example` updated with `dev-only-…` values.
+- Fail fast at startup: missing key, key < 32 bytes, or a `dev-only` key outside Development → throw.
+- Do not log tokens, passwords, gateway keys, or query strings on `/hubs/fleet`.
+- Gateway key protects only `POST /api/telemetry`; user JWTs are not accepted there.
+
+**Data and time**
+- All timestamps UTC (`DateTimeOffset` / `timestamptz`).
+- Migrations and seed run automatically only in Development.
+
+**Code style**
+- English for code, comments, commit messages and docs.
+- Nullable reference types on, warnings treated seriously; `async` all the way; pass `CancellationToken`.
+- Errors as `ProblemDetails`.
+- Keep it simple and readable; prefer clear names over comments; no speculative abstractions.
+
+**Tests (required for rules, not optional)**
+- Ingestion: validation, unknown drone, duplicate → idempotent, out-of-order → history only, flight open/close.
+- Authorization: operator cannot see unassigned drones/flights (REST `404`); operator receives no SignalR events for unassigned drones; telemetry rejects missing/wrong gateway key and user tokens.
+- Connectivity: Online → Stale → Offline transitions.
+- Startup config check fails for a `dev-only` key in Production.
+- Integration tests use a real PostgreSQL via Testcontainers, not the in-memory provider.
+
+## Simulator
+
+- Acts as a field gateway for 4 drones (serials `FO-UAV-0001` … `0004`), sends one message per drone every ~2 s to `POST /api/telemetry` with `X-Gateway-Key`.
+- Flight lifecycle per drone: `Idle → TakingOff → InFlight → Returning → Landing → Idle`; position moves along a simple path around the home point; battery decreases; altitude/speed go to 0 when idle.
+- Scenarios (configurable): normal flight; low battery → early return; signal loss (stop sending for ~20 s, then resume); occasional duplicate (resend same `messageId`); occasional out-of-order (send an older message late).
+- Deterministic with a configurable random seed. Retries on network errors with the same `messageId`.
+- Configuration via environment: `API_BASE_URL`, `GATEWAY_KEY`, interval, seed.
+
+## Mobile
+
+- Screens: Login → Drone list (status, connectivity, battery, last seen; optional counters) → Drone detail (state + map marker + flights) → Flight detail (track on map / list).
+- Backend URL comes from configuration (`EXPO_PUBLIC_API_URL`), never hard-coded `localhost`.
+- Token stored with `expo-secure-store`. On `401` → back to login.
+- Real-time: one SignalR connection after login; `withAutomaticReconnect`; fetch snapshot (`GET /api/drones`) on connect, on `onreconnected` and on app foreground; apply a state only if its `version` is greater than the stored one; show a "Connection lost — data may be outdated" banner when disconnected.
+- No hard-coded sample data presented as live data.
+
+## Workflow
+
+- Commit small, focused changes with Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Default branch is `master`.
+- ADR files in `docs/decisions/` may be untracked; when a change implements an ADR, include that ADR file in the same commit.
+- Before finishing a task: build, run tests, and state what was verified and what was not.
