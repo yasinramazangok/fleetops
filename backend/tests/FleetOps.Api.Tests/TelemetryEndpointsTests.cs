@@ -113,7 +113,6 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
         Assert.Equal(1, state.Version);
         Assert.Equal(ConnectivityStatus.Online, state.ConnectivityStatus);
         AssertStateMatches(message, state);
-        Assert.Null(state.CurrentFlightId);
     }
 
     [Fact]
@@ -187,6 +186,117 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
         AssertStateMatches(latest, state);
     }
 
+    [Fact]
+    public async Task First_in_flight_message_opens_flight_and_links_record()
+    {
+        using var client = fixture.Factory.CreateClient();
+        var drone = await CreateDroneAsync();
+        var t0 = BaseTime();
+        var message = ValidMessage(drone.SerialNumber, t0, "InFlight");
+
+        await SendAsync(client, message, GatewayKey);
+
+        var flight = Assert.Single(await GetFlightsAsync(drone.Id));
+        Assert.Equal(FlightStatus.InProgress, flight.Status);
+        Assert.Equal(t0, flight.StartedAt);
+        Assert.Null(flight.EndedAt);
+        var state = await GetStateAsync(drone.Id);
+        Assert.NotNull(state);
+        Assert.Equal(flight.Id, state.CurrentFlightId);
+        Assert.Equal(flight.Id, (await GetRecordAsync(message.MessageId!.Value)).FlightId);
+    }
+
+    [Fact]
+    public async Task First_idle_message_opens_no_flight()
+    {
+        using var client = fixture.Factory.CreateClient();
+        var drone = await CreateDroneAsync();
+        var message = ValidMessage(drone.SerialNumber, BaseTime(), "Idle");
+
+        await SendAsync(client, message, GatewayKey);
+
+        Assert.Empty(await GetFlightsAsync(drone.Id));
+        var state = await GetStateAsync(drone.Id);
+        Assert.NotNull(state);
+        Assert.Null(state.CurrentFlightId);
+        Assert.Null((await GetRecordAsync(message.MessageId!.Value)).FlightId);
+    }
+
+    [Fact]
+    public async Task Idle_after_flight_closes_it_and_links_landing_point()
+    {
+        using var client = fixture.Factory.CreateClient();
+        var drone = await CreateDroneAsync();
+        var t0 = BaseTime();
+        TelemetryMessage[] messages =
+        [
+            ValidMessage(drone.SerialNumber, t0, "InFlight"),
+            ValidMessage(drone.SerialNumber, t0.AddSeconds(2), "InFlight"),
+            ValidMessage(drone.SerialNumber, t0.AddSeconds(4), "Idle"),
+        ];
+
+        foreach (var message in messages)
+        {
+            await SendAsync(client, message, GatewayKey);
+        }
+
+        var flight = Assert.Single(await GetFlightsAsync(drone.Id));
+        Assert.Equal(FlightStatus.Completed, flight.Status);
+        Assert.Equal(t0.AddSeconds(4), flight.EndedAt);
+        var state = await GetStateAsync(drone.Id);
+        Assert.NotNull(state);
+        Assert.Null(state.CurrentFlightId);
+        foreach (var message in messages)
+        {
+            Assert.Equal(flight.Id, (await GetRecordAsync(message.MessageId!.Value)).FlightId);
+        }
+    }
+
+    [Fact]
+    public async Task Taking_off_after_completed_flight_opens_new_flight()
+    {
+        using var client = fixture.Factory.CreateClient();
+        var drone = await CreateDroneAsync();
+        var t0 = BaseTime();
+        var takeOff = ValidMessage(drone.SerialNumber, t0.AddSeconds(4), "TakingOff");
+
+        await SendAsync(client, ValidMessage(drone.SerialNumber, t0, "InFlight"), GatewayKey);
+        await SendAsync(client, ValidMessage(drone.SerialNumber, t0.AddSeconds(2), "Idle"), GatewayKey);
+        await SendAsync(client, takeOff, GatewayKey);
+
+        var flights = await GetFlightsAsync(drone.Id);
+        Assert.Equal(2, flights.Count);
+        Assert.Equal(FlightStatus.Completed, flights[0].Status);
+        Assert.Equal(FlightStatus.InProgress, flights[1].Status);
+        Assert.Equal(t0.AddSeconds(4), flights[1].StartedAt);
+        var state = await GetStateAsync(drone.Id);
+        Assert.NotNull(state);
+        Assert.Equal(flights[1].Id, state.CurrentFlightId);
+        Assert.Equal(flights[1].Id, (await GetRecordAsync(takeOff.MessageId!.Value)).FlightId);
+    }
+
+    [Fact]
+    public async Task Out_of_order_idle_during_open_flight_does_not_close_it_and_joins_its_track()
+    {
+        using var client = fixture.Factory.CreateClient();
+        var drone = await CreateDroneAsync();
+        var t0 = BaseTime();
+        var late = ValidMessage(drone.SerialNumber, t0.AddSeconds(2), "Idle");
+
+        await SendAsync(client, ValidMessage(drone.SerialNumber, t0, "InFlight"), GatewayKey);
+        await SendAsync(client, ValidMessage(drone.SerialNumber, t0.AddSeconds(4), "InFlight"), GatewayKey);
+        var response = await SendAsync(client, late, GatewayKey);
+
+        Assert.Equal("outOfOrder", await ResultAsync(response));
+        var flight = Assert.Single(await GetFlightsAsync(drone.Id));
+        Assert.Equal(FlightStatus.InProgress, flight.Status);
+        Assert.Null(flight.EndedAt);
+        var state = await GetStateAsync(drone.Id);
+        Assert.NotNull(state);
+        Assert.Equal(flight.Id, state.CurrentFlightId);
+        Assert.Equal(flight.Id, (await GetRecordAsync(late.MessageId!.Value)).FlightId);
+    }
+
     /// <summary>Whole seconds in the past, so values survive the timestamptz (microsecond) round trip exactly.</summary>
     private static DateTimeOffset BaseTime()
     {
@@ -205,6 +315,9 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
         Assert.Equal(message.Status, state.OperationalStatus.ToString());
         Assert.Equal(message.RecordedAt, state.LastTelemetryAt);
     }
+
+    private static TelemetryMessage ValidMessage(string serialNumber, DateTimeOffset recordedAt, string status) =>
+        ValidMessage(serialNumber, recordedAt) with { Status = status };
 
     private static TelemetryMessage ValidMessage(string serialNumber, DateTimeOffset? recordedAt = null) => new(
         MessageId: Guid.NewGuid(),
@@ -256,6 +369,24 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
         await using var scope = fixture.Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await db.DroneStates.AsNoTracking().FirstOrDefaultAsync(s => s.DroneId == droneId);
+    }
+
+    /// <summary>The drone's flights, oldest first.</summary>
+    private async Task<List<Flight>> GetFlightsAsync(Guid droneId)
+    {
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Flights.AsNoTracking()
+            .Where(f => f.DroneId == droneId)
+            .OrderBy(f => f.StartedAt)
+            .ToListAsync();
+    }
+
+    private async Task<TelemetryRecord> GetRecordAsync(Guid messageId)
+    {
+        await using var scope = fixture.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.TelemetryRecords.AsNoTracking().SingleAsync(t => t.MessageId == messageId);
     }
 
     private async Task<int> CountRecordsAsync(Guid droneId, Guid? messageId = null)

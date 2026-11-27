@@ -113,6 +113,8 @@ Implemented in `TelemetryIngestionService` (transport-independent; see ADR-004).
 7. **Flight boundaries are derived by the server** from the reported status and the current state (state-based, not transition-based, so missed messages and a missing previous state are handled):
    - Status is not `Idle` and there is no `current_flight_id` → open a new flight, set `current_flight_id`. This also covers the first message for a drone that has no state yet and a flight whose `TakingOff` message was lost.
    - Status is `Idle` and there is a `current_flight_id` → close the flight (`ended_at`, `Completed`), clear `current_flight_id`.
+   - Each in-order record is linked to the current flight; the `Idle` message that closes a flight is linked to it (landing point).
+   - An out-of-order message never opens or closes a flight; its record is linked to the flight whose `[started_at, ended_at]` window contains its `recorded_at` (an open flight has no upper bound), otherwise `flight_id` is null. A late point recorded before its flight's `started_at` therefore stays unlinked.
    - The device never sends a flight id; it reports what it is doing, the server keeps the records.
    - A drone has no `drone_states` row until its first telemetry message; the API returns `state: null` until then. No state is seeded.
 8. **Update current state** in `drone_states`, set `connectivity_status = Online`, increment `version`.

@@ -60,10 +60,35 @@ public sealed class TelemetryIngestionService(
 
         var recordedAt = message.RecordedAt!.Value.ToUniversalTime();
         var receivedAt = timeProvider.GetUtcNow();
+        var status = Enum.Parse<OperationalStatus>(message.Status!);
+
+        var state = await db.DroneStates.FirstOrDefaultAsync(s => s.DroneId == droneId, cancellationToken);
+        var result = TelemetryIngestResult.Accepted;
+        Guid? flightId;
+
+        if (state is not null && recordedAt < state.LastTelemetryAt)
+        {
+            // A late message never opens or closes a flight; it only joins the track of the flight it belongs to.
+            result = TelemetryIngestResult.OutOfOrder;
+            flightId = await FindFlightAtAsync(droneId.Value, recordedAt, cancellationToken);
+        }
+        else
+        {
+            if (state is null)
+            {
+                // Version starts at 0; ApplyTelemetry increments it to 1.
+                state = new DroneState { DroneId = droneId.Value, Version = 0 };
+                db.DroneStates.Add(state);
+            }
+
+            flightId = await ApplyFlightBoundaryAsync(state, status, recordedAt, cancellationToken);
+            ApplyTelemetry(state, message, status, recordedAt, receivedAt);
+        }
 
         db.TelemetryRecords.Add(new TelemetryRecord
         {
             DroneId = droneId.Value,
+            FlightId = flightId,
             MessageId = messageId,
             RecordedAt = recordedAt,
             ReceivedAt = receivedAt,
@@ -73,31 +98,12 @@ public sealed class TelemetryIngestionService(
             SpeedMps = message.SpeedMps!.Value,
             HeadingDeg = message.HeadingDeg!.Value,
             BatteryPct = message.BatteryPct!.Value,
-            OperationalStatus = Enum.Parse<OperationalStatus>(message.Status!),
+            OperationalStatus = status,
         });
-
-        var state = await db.DroneStates.FirstOrDefaultAsync(s => s.DroneId == droneId, cancellationToken);
-        var result = TelemetryIngestResult.Accepted;
-
-        if (state is null)
-        {
-            // Version starts at 0; ApplyTelemetry increments it to 1.
-            state = new DroneState { DroneId = droneId.Value, Version = 0 };
-            ApplyTelemetry(state, message, recordedAt, receivedAt);
-            db.DroneStates.Add(state);
-        }
-        else if (recordedAt < state.LastTelemetryAt)
-        {
-            result = TelemetryIngestResult.OutOfOrder;
-        }
-        else
-        {
-            ApplyTelemetry(state, message, recordedAt, receivedAt);
-        }
 
         try
         {
-            // One SaveChanges: the history record and the state change commit together or not at all.
+            // One SaveChanges: the history record, the flight change and the state change commit together or not at all.
             await db.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex, MessageIdUniqueIndex))
@@ -117,14 +123,67 @@ public sealed class TelemetryIngestionService(
         else
         {
             logger.LogDebug(
-                "Telemetry message {MessageId} accepted for drone {DroneId}; state version {Version}.",
-                messageId, droneId, state.Version);
+                "Telemetry message {MessageId} accepted for drone {DroneId}; state version {Version}, flight {FlightId}.",
+                messageId, droneId, state.Version, flightId);
         }
 
         return result;
     }
 
-    private static void ApplyTelemetry(DroneState state, TelemetryMessage message, DateTimeOffset recordedAt, DateTimeOffset receivedAt)
+    /// <summary>
+    /// Opens or closes the current flight from the reported status (state-based, data-model.md rule 7)
+    /// and returns the flight the record belongs to.
+    /// </summary>
+    private async Task<Guid?> ApplyFlightBoundaryAsync(
+        DroneState state, OperationalStatus status, DateTimeOffset recordedAt, CancellationToken cancellationToken)
+    {
+        var currentFlightId = state.CurrentFlightId;
+
+        if (status != OperationalStatus.Idle)
+        {
+            if (currentFlightId is not null)
+            {
+                return currentFlightId;
+            }
+
+            var flight = new Flight
+            {
+                Id = Guid.CreateVersion7(),
+                DroneId = state.DroneId,
+                StartedAt = recordedAt,
+                Status = FlightStatus.InProgress,
+            };
+            db.Flights.Add(flight);
+            state.CurrentFlightId = flight.Id;
+            return flight.Id;
+        }
+
+        if (currentFlightId is null)
+        {
+            return null;
+        }
+
+        // The Idle message that ends the flight is its landing point, so it is linked to the flight.
+        var current = await db.Flights.SingleAsync(f => f.Id == currentFlightId, cancellationToken);
+        current.EndedAt = recordedAt;
+        current.Status = FlightStatus.Completed;
+        state.CurrentFlightId = null;
+        return current.Id;
+    }
+
+    /// <summary>The flight whose [started_at, ended_at] window contains the device time, if any.</summary>
+    private Task<Guid?> FindFlightAtAsync(Guid droneId, DateTimeOffset recordedAt, CancellationToken cancellationToken) =>
+        db.Flights
+            .AsNoTracking()
+            .Where(f => f.DroneId == droneId
+                && f.StartedAt <= recordedAt
+                && (f.EndedAt == null || f.EndedAt >= recordedAt))
+            .OrderByDescending(f => f.StartedAt)
+            .Select(f => (Guid?)f.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private static void ApplyTelemetry(
+        DroneState state, TelemetryMessage message, OperationalStatus status, DateTimeOffset recordedAt, DateTimeOffset receivedAt)
     {
         state.Latitude = message.Latitude!.Value;
         state.Longitude = message.Longitude!.Value;
@@ -132,7 +191,7 @@ public sealed class TelemetryIngestionService(
         state.SpeedMps = message.SpeedMps!.Value;
         state.HeadingDeg = message.HeadingDeg!.Value;
         state.BatteryPct = message.BatteryPct!.Value;
-        state.OperationalStatus = Enum.Parse<OperationalStatus>(message.Status!);
+        state.OperationalStatus = status;
         state.LastTelemetryAt = recordedAt;
         state.LastReceivedAt = receivedAt;
         state.ConnectivityStatus = ConnectivityStatus.Online;
