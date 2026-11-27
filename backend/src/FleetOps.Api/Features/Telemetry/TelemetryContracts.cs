@@ -84,6 +84,10 @@ public enum TelemetryIngestResult
     [JsonStringEnumMemberName("duplicate")]
     Duplicate,
 
+    /// <summary>Older than the current state: stored in history, current state unchanged.</summary>
+    [JsonStringEnumMemberName("outOfOrder")]
+    OutOfOrder,
+
     UnknownDrone,
 }
 
