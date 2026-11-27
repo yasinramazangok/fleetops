@@ -1,18 +1,22 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Button, StyleSheet, Text, View } from 'react-native';
 
-import { apiUrl } from '@/config';
+import { useAuth } from '@/auth/AuthProvider';
 
 export default function HomeScreen() {
+  const { state, signOut } = useAuth();
+
+  if (state.status !== 'signedIn') {
+    return null;
+  }
+
+  const { displayName, role } = state.session.user;
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>FleetOps</Text>
-      {apiUrl ? (
-        <Text style={styles.body}>Backend: {apiUrl}</Text>
-      ) : (
-        <Text style={[styles.body, styles.error]}>
-          EXPO_PUBLIC_API_URL is not set. Copy mobile/.env.example to mobile/.env and restart Expo.
-        </Text>
-      )}
+      <Text style={styles.body}>
+        Signed in as {displayName} ({role})
+      </Text>
+      <Button title="Sign out" onPress={() => void signOut()} />
     </View>
   );
 }
@@ -23,18 +27,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    gap: 12,
+    gap: 16,
     backgroundColor: '#fff',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '600',
   },
   body: {
     fontSize: 16,
     textAlign: 'center',
-  },
-  error: {
-    color: '#b00020',
   },
 });
