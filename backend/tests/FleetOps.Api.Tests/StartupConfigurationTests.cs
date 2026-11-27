@@ -8,6 +8,9 @@ namespace FleetOps.Api.Tests;
 public sealed class StartupConfigurationTests
 {
     private const string DevOnlyKey = "dev-only-change-me-not-for-production-0000000000000000";
+    private const string DevOnlyGatewayKey = "dev-only-gateway-key-not-for-production-0000000000";
+    private const string ProductionSigningKey = "test-production-signing-key-0123456789abcdef";
+    private const string ProductionGatewayKey = "test-production-gateway-key-0123456789abcdef";
     private const string DummyConnectionString = "Host=localhost;Database=unused;Username=unused;Password=unused";
 
     [Fact]
@@ -65,13 +68,42 @@ public sealed class StartupConfigurationTests
         using var factory = CreateFactory("Production", new()
         {
             ["ConnectionStrings:FleetOps"] = DummyConnectionString,
-            ["Jwt:SigningKey"] = "test-production-signing-key-0123456789abcdef",
+            ["Jwt:SigningKey"] = ProductionSigningKey,
+            ["Gateway:Key"] = ProductionGatewayKey,
             ["Database:MigrateOnStartup"] = "true",
         });
 
         var error = AssertStartupFails(factory);
 
         Assert.Contains("Database:MigrateOnStartup is only allowed in Development", error.Message);
+    }
+
+    [Fact]
+    public void Fails_in_Production_with_dev_only_gateway_key()
+    {
+        using var factory = CreateFactory("Production", new()
+        {
+            ["ConnectionStrings:FleetOps"] = DummyConnectionString,
+            ["Jwt:SigningKey"] = ProductionSigningKey,
+            ["Gateway:Key"] = DevOnlyGatewayKey,
+        });
+
+        var error = AssertStartupFails(factory);
+
+        Assert.Contains("Gateway:Key is a dev-only key and cannot be used outside Development", error.Message);
+        Assert.DoesNotContain(DevOnlyGatewayKey, error.Message);
+    }
+
+    [Fact]
+    public void Fails_when_gateway_key_shorter_than_32_bytes()
+    {
+        const string shortKey = "dev-only-gw-short";
+        using var factory = CreateFactory("Development", new() { ["Gateway:Key"] = shortKey });
+
+        var error = AssertStartupFails(factory);
+
+        Assert.Contains("Gateway:Key must be at least 32 bytes", error.Message);
+        Assert.DoesNotContain(shortKey, error.Message);
     }
 
     private static WebApplicationFactory<Program> CreateFactory(string environment, Dictionary<string, string?> settings) =>
