@@ -2,12 +2,21 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-// Step S3: fly FO-UAV-0001 through its flight cycle and send its telemetry on a fixed interval until Ctrl+C.
+// Step S4: fly every seeded drone through its flight cycle, staggered, and send their telemetry
+// concurrently on a fixed interval until Ctrl+C.
 // Talks to the backend over HTTP only, like a field gateway (api-contract.md §1).
 
-const string Serial = "FO-UAV-0001";
-const double HomeLatitude = 36.9000; // FO-UAV-0001 home point, matching DevelopmentSeeder.
-const double HomeLongitude = 34.9000;
+// Copy of the drones in DevelopmentSeeder (serial, home point); the simulator must not reference
+// backend code, so keep this in sync by hand.
+(string Serial, double HomeLatitude, double HomeLongitude)[] drones =
+[
+    ("FO-UAV-0001", 36.9000, 34.9000),
+    ("FO-UAV-0002", 36.9000, 34.9040),
+    ("FO-UAV-0003", 36.9035, 34.9000),
+    ("FO-UAV-0004", 36.9035, 34.9040),
+];
+
+const int StaggerSeconds = 25; // extra initial idle per drone index, so the drones are in different phases
 const int DefaultIntervalMs = 2000;
 const int MinimumIntervalMs = 200;
 
@@ -61,16 +70,28 @@ Console.CancelKeyPress += (_, e) =>
 using var http = new HttpClient { BaseAddress = baseUri, Timeout = TimeSpan.FromSeconds(10) };
 using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(intervalMs));
 
-var simulation = new DroneSimulation(Serial, HomeLatitude, HomeLongitude, DateTimeOffset.UtcNow);
+var startedAt = DateTimeOffset.UtcNow;
+var simulations = drones
+    .Select((drone, index) => new DroneSimulation(
+        drone.Serial,
+        drone.HomeLatitude,
+        drone.HomeLongitude,
+        startedAt,
+        TimeSpan.FromSeconds(index * StaggerSeconds)))
+    .ToArray();
 
-Console.WriteLine($"Sending {Serial} every {intervalMs} ms to {new Uri(baseUri, "api/telemetry")}. Ctrl+C to stop.");
+Console.WriteLine(
+    $"Sending {simulations.Length} drones every {intervalMs} ms to {new Uri(baseUri, "api/telemetry")}. Ctrl+C to stop.");
 
 try
 {
     do
     {
-        var message = simulation.Next(DateTimeOffset.UtcNow);
-        await SendOnceAsync(http, gatewayKey, message, cts.Token);
+        // Next() runs before each send starts, so no simulation is touched concurrently.
+        // SendOnceAsync handles its own network errors, so one drone's failure does not affect the others.
+        var now = DateTimeOffset.UtcNow;
+        await Task.WhenAll(simulations.Select(simulation =>
+            SendOnceAsync(http, gatewayKey, simulation.Next(now), cts.Token)));
     }
     while (await timer.WaitForNextTickAsync(cts.Token));
 }
@@ -85,7 +106,7 @@ static async Task SendOnceAsync(HttpClient http, string gatewayKey, TelemetryMes
 {
     using var request = new HttpRequestMessage(HttpMethod.Post, "api/telemetry")
     {
-        Content = JsonContent.Create(message, options: new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+        Content = JsonContent.Create(message, options: JsonSerializerOptions.Web),
     };
     request.Headers.Add("X-Gateway-Key", gatewayKey);
 

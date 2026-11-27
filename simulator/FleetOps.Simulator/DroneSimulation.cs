@@ -36,6 +36,7 @@ internal sealed class DroneSimulation
     private readonly double _metresPerDegreeLongitude;
 
     private DateTimeOffset _lastTick;
+    private double _idleDurationSeconds;
     private double _secondsInPhase;
     private double _eastM;
     private double _northM;
@@ -44,13 +45,22 @@ internal sealed class DroneSimulation
     private double _batteryPct = 100;
     private double _circleDistanceM;
 
-    public DroneSimulation(string serialNumber, double homeLatitude, double homeLongitude, DateTimeOffset startedAt)
+    /// <param name="initialIdleDelay">Extra time added to the first Idle phase, so several drones can start out of step.</param>
+    public DroneSimulation(
+        string serialNumber,
+        double homeLatitude,
+        double homeLongitude,
+        DateTimeOffset startedAt,
+        TimeSpan initialIdleDelay)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(initialIdleDelay, TimeSpan.Zero);
+
         _serialNumber = serialNumber;
         _homeLatitude = homeLatitude;
         _homeLongitude = homeLongitude;
         _metresPerDegreeLongitude = MetresPerDegreeLatitude * Math.Cos(homeLatitude * Math.PI / 180);
         _lastTick = startedAt;
+        _idleDurationSeconds = IdleDurationSeconds + initialIdleDelay.TotalSeconds;
     }
 
     public FlightPhase Phase { get; private set; } = FlightPhase.Idle;
@@ -126,7 +136,7 @@ internal sealed class DroneSimulation
     // Returning has no fixed duration: it lasts until the drone is back home at cruise speed.
     private double SecondsLeftInPhase() => Phase switch
     {
-        FlightPhase.Idle => IdleDurationSeconds - _secondsInPhase,
+        FlightPhase.Idle => _idleDurationSeconds - _secondsInPhase,
         FlightPhase.TakingOff => TakeOffDurationSeconds - _secondsInPhase,
         FlightPhase.InFlight => InFlightDurationSeconds - _secondsInPhase,
         FlightPhase.Returning => DistanceToHomeM() / CruiseSpeedMps,
@@ -142,6 +152,10 @@ internal sealed class DroneSimulation
         if (phase == FlightPhase.InFlight)
         {
             _circleDistanceM = 0;
+        }
+        else if (phase == FlightPhase.Idle)
+        {
+            _idleDurationSeconds = IdleDurationSeconds; // only the first Idle carries the initial delay
         }
     }
 
