@@ -2,10 +2,12 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-// Step S2: send telemetry for FO-UAV-0001 (Idle at its home point) on a fixed interval until Ctrl+C.
+// Step S3: fly FO-UAV-0001 through its flight cycle and send its telemetry on a fixed interval until Ctrl+C.
 // Talks to the backend over HTTP only, like a field gateway (api-contract.md §1).
 
 const string Serial = "FO-UAV-0001";
+const double HomeLatitude = 36.9000; // FO-UAV-0001 home point, matching DevelopmentSeeder.
+const double HomeLongitude = 34.9000;
 const int DefaultIntervalMs = 2000;
 const int MinimumIntervalMs = 200;
 
@@ -59,13 +61,16 @@ Console.CancelKeyPress += (_, e) =>
 using var http = new HttpClient { BaseAddress = baseUri, Timeout = TimeSpan.FromSeconds(10) };
 using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(intervalMs));
 
+var simulation = new DroneSimulation(Serial, HomeLatitude, HomeLongitude, DateTimeOffset.UtcNow);
+
 Console.WriteLine($"Sending {Serial} every {intervalMs} ms to {new Uri(baseUri, "api/telemetry")}. Ctrl+C to stop.");
 
 try
 {
     do
     {
-        await SendOnceAsync(http, gatewayKey, cts.Token);
+        var message = simulation.Next(DateTimeOffset.UtcNow);
+        await SendOnceAsync(http, gatewayKey, message, cts.Token);
     }
     while (await timer.WaitForNextTickAsync(cts.Token));
 }
@@ -76,10 +81,8 @@ catch (OperationCanceledException) when (cts.IsCancellationRequested)
 Console.WriteLine("stopped");
 return 0;
 
-static async Task SendOnceAsync(HttpClient http, string gatewayKey, CancellationToken ct)
+static async Task SendOnceAsync(HttpClient http, string gatewayKey, TelemetryMessage message, CancellationToken ct)
 {
-    var message = CreateIdleMessage();
-
     using var request = new HttpRequestMessage(HttpMethod.Post, "api/telemetry")
     {
         Content = JsonContent.Create(message, options: new JsonSerializerOptions(JsonSerializerDefaults.Web)),
@@ -95,7 +98,7 @@ static async Task SendOnceAsync(HttpClient http, string gatewayKey, Cancellation
             ? ReadStringProperty(body, "result") ?? "(unexpected body)"
             : ReadStringProperty(body, "title") ?? response.ReasonPhrase ?? "(no reason)";
 
-        Console.WriteLine($"{Now()} {Serial} {(int)response.StatusCode} {detail}");
+        Console.WriteLine($"{Now()} {message.SerialNumber} {message.Status} {(int)response.StatusCode} {detail}");
     }
     catch (OperationCanceledException) when (ct.IsCancellationRequested)
     {
@@ -103,22 +106,9 @@ static async Task SendOnceAsync(HttpClient http, string gatewayKey, Cancellation
     }
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
     {
-        Console.Error.WriteLine($"{Now()} {Serial} error: {ex.Message}");
+        Console.Error.WriteLine($"{Now()} {message.SerialNumber} {message.Status} error: {ex.Message}");
     }
 }
-
-// FO-UAV-0001 home point, matching DevelopmentSeeder.
-static TelemetryMessage CreateIdleMessage() => new(
-    MessageId: Guid.CreateVersion7(),
-    SerialNumber: Serial,
-    RecordedAt: DateTimeOffset.UtcNow,
-    Latitude: 36.9000,
-    Longitude: 34.9000,
-    AltitudeM: 0,
-    SpeedMps: 0,
-    HeadingDeg: 0,
-    BatteryPct: 100,
-    Status: "Idle");
 
 static string? ReadStringProperty(string json, string name)
 {
@@ -138,15 +128,3 @@ static string? ReadStringProperty(string json, string name)
 }
 
 static string Now() => DateTimeOffset.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
-
-internal sealed record TelemetryMessage(
-    Guid MessageId,
-    string SerialNumber,
-    DateTimeOffset RecordedAt,
-    double Latitude,
-    double Longitude,
-    double AltitudeM,
-    double SpeedMps,
-    double HeadingDeg,
-    int BatteryPct,
-    string Status);
