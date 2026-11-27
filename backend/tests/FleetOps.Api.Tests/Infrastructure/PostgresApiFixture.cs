@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using FleetOps.Api.Common;
 using FleetOps.Api.Data;
 using FleetOps.Api.Data.Entities;
@@ -50,23 +53,82 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
 
-        var hasher = new PasswordHasher<User>();
-        foreach (var testUser in new[] { Admin, Operator })
-        {
-            var user = new User
-            {
-                Id = testUser.Id,
-                Email = EmailNormalizer.Normalize(testUser.Email),
-                DisplayName = testUser.DisplayName,
-                PasswordHash = string.Empty,
-                Role = testUser.Role,
-                CreatedAt = DateTimeOffset.UtcNow,
-            };
-            user.PasswordHash = hasher.HashPassword(user, Password);
-            db.Users.Add(user);
-        }
-
+        db.Users.AddRange(ToEntity(Admin), ToEntity(Operator));
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>Creates a user with a unique email and <see cref="Password"/>.</summary>
+    public async Task<TestUser> CreateUserAsync(UserRole role)
+    {
+        var id = Guid.CreateVersion7();
+        var testUser = new TestUser(id, $"{role.ToString().ToLowerInvariant()}-{id:N}@test.local", $"Test {role}", role);
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Users.Add(ToEntity(testUser));
+        await db.SaveChangesAsync();
+        return testUser;
+    }
+
+    /// <summary>Creates a drone with a unique serial number and no state.</summary>
+    public async Task<Drone> CreateDroneAsync(string name = "Test UAV")
+    {
+        var drone = new Drone
+        {
+            Id = Guid.CreateVersion7(),
+            SerialNumber = $"TEST-{Guid.NewGuid():N}",
+            Name = name,
+            Model = "Test Model",
+            HomeLatitude = 36.9,
+            HomeLongitude = 34.9,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Drones.Add(drone);
+        await db.SaveChangesAsync();
+        return drone;
+    }
+
+    public async Task AssignAsync(TestUser user, params Drone[] drones)
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.DroneAssignments.AddRange(drones.Select(drone => new DroneAssignment
+        {
+            UserId = user.Id,
+            DroneId = drone.Id,
+            AssignedAt = DateTimeOffset.UtcNow,
+        }));
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>An HTTP client carrying a bearer token obtained by logging in as <paramref name="user"/>.</summary>
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(TestUser user)
+    {
+        var client = Factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/auth/login", new { email = user.Email, password = Password });
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", body.GetProperty("accessToken").GetString());
+        return client;
+    }
+
+    private static User ToEntity(TestUser testUser)
+    {
+        var user = new User
+        {
+            Id = testUser.Id,
+            Email = EmailNormalizer.Normalize(testUser.Email),
+            DisplayName = testUser.DisplayName,
+            PasswordHash = string.Empty,
+            Role = testUser.Role,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        user.PasswordHash = new PasswordHasher<User>().HashPassword(user, Password);
+        return user;
     }
 
     public async Task DisposeAsync()
