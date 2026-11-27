@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "FleetOps",
+    "slug": "fleetops",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "fleetops",
+    "userInterfaceStyle": "light",
+    "android": {
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
