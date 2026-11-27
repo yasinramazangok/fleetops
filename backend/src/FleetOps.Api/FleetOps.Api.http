@@ -4,6 +4,10 @@
 @baseUrl = http://localhost:5210
 # Dev-only gateway key from appsettings.Development.json; rejected outside Development.
 @gatewayKey = dev-only-gateway-key-not-for-production-0000000000
+# Drone ids for the detail requests: paste from the 'Drones as admin' response; ids differ per database.
+# droneId: any drone (admin sees all). unassignedDroneId: a drone NOT assigned to operator1 (e.g. UAV-03).
+@droneId = paste-a-drone-id-here
+@unassignedDroneId = paste-an-unassigned-drone-id-here
 
 ### Health
 GET {{baseUrl}}/health
@@ -20,6 +24,37 @@ Content-Type: application/json
 
 ### Current user (uses the token from the "login" request above; run it first)
 GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Login as operator1 (demo credentials; assigned to UAV-01 and UAV-02)
+# @name operatorLogin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "operator1@fleetops.local",
+  "password": "FleetOps123!"
+}
+
+### Drones as admin (expected: all 4 seeded drones, ordered by name)
+# @name adminDrones
+GET {{baseUrl}}/api/drones
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Drones as operator1 (expected: UAV-01, UAV-02 only)
+GET {{baseUrl}}/api/drones
+Authorization: Bearer {{operatorLogin.response.body.$.accessToken}}
+
+### Drone detail as admin (set @droneId first; expected 200)
+GET {{baseUrl}}/api/drones/{{droneId}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Drone detail as operator1 for a drone not assigned to them (set @unassignedDroneId first; expected 404)
+GET {{baseUrl}}/api/drones/{{unassignedDroneId}}
+Authorization: Bearer {{operatorLogin.response.body.$.accessToken}}
+
+### Drone detail for an unknown id (expected 404, same body as above)
+GET {{baseUrl}}/api/drones/00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ### Login with wrong password (expected 401)

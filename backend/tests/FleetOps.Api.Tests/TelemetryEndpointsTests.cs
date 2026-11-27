@@ -24,7 +24,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Missing_gateway_key_returns_401()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
 
         var response = await client.PostAsJsonAsync(Endpoint, ValidMessage(drone.SerialNumber));
 
@@ -36,7 +36,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Wrong_gateway_key_returns_401()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
 
         var response = await SendAsync(client, ValidMessage(drone.SerialNumber), "wrong-gateway-key");
 
@@ -48,7 +48,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Invalid_battery_returns_400_with_field_error()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
 
         var response = await SendAsync(client, ValidMessage(drone.SerialNumber) with { BatteryPct = 150 }, GatewayKey);
 
@@ -72,7 +72,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Valid_message_is_accepted_and_stored_once()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var message = ValidMessage(drone.SerialNumber);
 
         var response = await SendAsync(client, message, GatewayKey);
@@ -86,7 +86,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Same_message_id_again_is_duplicate_and_not_stored_twice()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var message = ValidMessage(drone.SerialNumber);
 
         var first = await SendAsync(client, message, GatewayKey);
@@ -102,7 +102,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task First_message_creates_state_with_version_1()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var message = ValidMessage(drone.SerialNumber, BaseTime());
 
         var response = await SendAsync(client, message, GatewayKey);
@@ -119,7 +119,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Newer_message_updates_state_and_increments_version()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var t0 = BaseTime();
         var first = ValidMessage(drone.SerialNumber, t0);
         var second = ValidMessage(drone.SerialNumber, t0.AddSeconds(2)) with
@@ -147,7 +147,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Older_message_after_newer_is_out_of_order_and_state_unchanged()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var t0 = BaseTime();
         var newer = ValidMessage(drone.SerialNumber, t0.AddSeconds(2));
         var older = ValidMessage(drone.SerialNumber, t0) with { BatteryPct = 95, Status = "TakingOff" };
@@ -171,7 +171,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Duplicate_of_latest_message_leaves_version_unchanged()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var t0 = BaseTime();
         var latest = ValidMessage(drone.SerialNumber, t0.AddSeconds(2));
 
@@ -190,7 +190,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task First_in_flight_message_opens_flight_and_links_record()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var t0 = BaseTime();
         var message = ValidMessage(drone.SerialNumber, t0, "InFlight");
 
@@ -210,7 +210,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task First_idle_message_opens_no_flight()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var message = ValidMessage(drone.SerialNumber, BaseTime(), "Idle");
 
         await SendAsync(client, message, GatewayKey);
@@ -226,7 +226,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Idle_after_flight_closes_it_and_links_landing_point()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var t0 = BaseTime();
         TelemetryMessage[] messages =
         [
@@ -256,7 +256,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Taking_off_after_completed_flight_opens_new_flight()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var t0 = BaseTime();
         var takeOff = ValidMessage(drone.SerialNumber, t0.AddSeconds(4), "TakingOff");
 
@@ -279,7 +279,7 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     public async Task Out_of_order_idle_during_open_flight_does_not_close_it_and_joins_its_track()
     {
         using var client = fixture.Factory.CreateClient();
-        var drone = await CreateDroneAsync();
+        var drone = await fixture.CreateDroneAsync();
         var t0 = BaseTime();
         var late = ValidMessage(drone.SerialNumber, t0.AddSeconds(2), "Idle");
 
@@ -342,26 +342,6 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
     {
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return body.GetProperty("result").GetString();
-    }
-
-    private async Task<Drone> CreateDroneAsync()
-    {
-        var drone = new Drone
-        {
-            Id = Guid.CreateVersion7(),
-            SerialNumber = $"TEST-{Guid.NewGuid():N}",
-            Name = "Test UAV",
-            Model = "Test Model",
-            HomeLatitude = 36.9,
-            HomeLongitude = 34.9,
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
-
-        await using var scope = fixture.Factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Drones.Add(drone);
-        await db.SaveChangesAsync();
-        return drone;
     }
 
     private async Task<DroneState?> GetStateAsync(Guid droneId)
