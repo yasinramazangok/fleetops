@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FleetOps.Api.Common;
 using FleetOps.Api.Data;
 using FleetOps.Api.Features.Auth;
+using FleetOps.Api.Features.Telemetry;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,7 @@ builder.Services.AddDbContext<AppDbContext>((services, options) => options
     .UseSnakeCaseNamingConvention());
 
 builder.Services.AddAuthFeature(builder.Configuration);
+builder.Services.AddTelemetryFeature(builder.Configuration);
 
 var app = builder.Build();
 
@@ -27,6 +29,7 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapAuthEndpoints();
+app.MapTelemetryEndpoints();
 
 await app.RunAsync();
 
