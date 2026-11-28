@@ -33,6 +33,59 @@ export const strings = {
     altitudeAndSpeed: (altitudeM: number, speedMps: number) => `${altitudeM} m · ${speedMps} m/s`,
     battery: 'Batarya',
   },
+  navigation: {
+    back: 'Geri',
+    backAccessibility: 'Önceki ekrana dön',
+  },
+  droneDetail: {
+    notFound: 'Drone bulunamadı.',
+    loadFailed: 'Drone bilgileri yüklenemedi.',
+    currentState: 'Anlık durum',
+    altitude: 'İrtifa',
+    speed: 'Hız',
+    heading: 'Yön',
+    lastData: 'Son veri',
+    coordinates: 'Koordinatlar',
+    location: 'Konum',
+    currentPosition: 'Mevcut konum',
+    homePoint: 'Ev noktası',
+    recentFlights: 'Son uçuşlar',
+    noFlights: 'Henüz uçuş yok.',
+  },
+  flightDetail: {
+    title: 'Uçuş detayı',
+    notFound: 'Uçuş bulunamadı.',
+    loadFailed: 'Uçuş bilgileri yüklenemedi.',
+    summary: 'Özet',
+    start: 'Başlangıç',
+    end: 'Bitiş',
+    duration: 'Süre',
+    pointCount: 'Nokta sayısı',
+    maxAltitude: 'Maks. irtifa',
+    battery: 'Batarya',
+    batteryRange: (start: number, end: number) => `%${start} → %${end}`,
+    track: 'Rota',
+    lastPosition: 'Son konum',
+    emptyTrack: 'Bu uçuş için kayıtlı konum yok.',
+    unknown: '—',
+  },
+  map: {
+    /** One marker standing for two places that (almost) coincide. */
+    combinedTitle: (first: string, second: string) => `${first} · ${second}`,
+  },
+  units: {
+    meters: (n: number) => `${n} m`,
+    metersPerSecond: (n: number) => `${n} m/s`,
+    heading: (degrees: number, direction: string) => `${degrees}° · ${direction}`,
+  },
+  // Eight compass points, clockwise from north.
+  compass: ['Kuzey', 'Kuzeydoğu', 'Doğu', 'Güneydoğu', 'Güney', 'Güneybatı', 'Batı', 'Kuzeybatı'],
+  duration: {
+    seconds: (n: number) => `${n} sn`,
+    minutesAndSeconds: (m: number, s: number) => (s === 0 ? `${m} dk` : `${m} dk ${s} sn`),
+    minutes: (n: number) => `${n} dk`,
+    hoursAndMinutes: (h: number, m: number) => (m === 0 ? `${h} sa` : `${h} sa ${m} dk`),
+  },
   timeAgo: {
     seconds: (n: number) => `${n} sn önce`,
     minutes: (n: number) => `${n} dk önce`,
@@ -55,6 +108,10 @@ export const strings = {
     role: {
       Admin: 'Yönetici',
       Operator: 'Operatör',
+    },
+    flightStatus: {
+      InProgress: 'Devam ediyor',
+      Completed: 'Tamamlandı',
     },
   },
 } as const;

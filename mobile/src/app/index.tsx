@@ -1,13 +1,13 @@
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ApiError } from '@/api/client';
+import { describeLoadError } from '@/api/loadError';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
 import { DroneCard } from '@/components/DroneCard';
 import { StatTile } from '@/components/StatTile';
-import { apiUrl } from '@/config';
 import { fetchDrones } from '@/drones/api';
 import { hasConnectivityIssue, isAirborne, roleLabel } from '@/drones/presentation';
 import type { DroneSummary } from '@/drones/types';
@@ -21,6 +21,7 @@ export default function DroneListScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const now = useNow();
+  const router = useRouter();
 
   const apply = useCallback((result: LoadResult) => {
     if (result.ok) {
@@ -84,7 +85,13 @@ export default function DroneListScreen() {
         <FlatList
           data={drones}
           keyExtractor={(drone) => drone.id}
-          renderItem={({ item }) => <DroneCard drone={item} now={now} />}
+          renderItem={({ item }) => (
+            <DroneCard
+              drone={item}
+              now={now}
+              onPress={() => router.push({ pathname: '/drones/[id]', params: { id: item.id } })}
+            />
+          )}
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={<ListHeader drones={drones} error={error} />}
@@ -133,16 +140,8 @@ async function loadDrones(): Promise<LoadResult> {
   try {
     return { ok: true, drones: await fetchDrones() };
   } catch (e) {
-    return { ok: false, error: describeLoadError(e) };
+    return { ok: false, error: describeLoadError(e, strings.drones.loadFailed) };
   }
-}
-
-function describeLoadError(e: unknown): string {
-  if (e instanceof ApiError) {
-    if (e.kind === 'config') return strings.common.missingApiUrl;
-    if (e.kind === 'network') return strings.common.backendUnreachable(apiUrl ?? '');
-  }
-  return strings.drones.loadFailed;
 }
 
 const styles = StyleSheet.create({

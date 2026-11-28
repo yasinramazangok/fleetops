@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { connectivityStatusView, formatTimeAgo, operationalStatusView } from '@/drones/presentation';
 import type { DroneState, DroneSummary } from '@/drones/types';
@@ -8,23 +8,31 @@ import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
 import { Badge } from './Badge';
 import { BatteryBar } from './BatteryBar';
 
-type Props = { drone: DroneSummary; now: number };
+type Props = { drone: DroneSummary; now: number; onPress: () => void };
 
-export function DroneCard({ drone, now }: Props) {
+export function DroneCard({ drone, now, onPress }: Props) {
   return (
-    <View style={styles.card}>
-      <View style={styles.identity}>
-        <Text style={styles.name}>{drone.name}</Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {strings.drones.serialAndModel(drone.serialNumber, drone.model)}
-        </Text>
-      </View>
+    // The wrapper carries the elevation and clips the Android ripple to the rounded shape.
+    <View style={styles.clip}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        android_ripple={{ color: colors.ripple }}
+        style={styles.card}
+      >
+        <View style={styles.identity}>
+          <Text style={styles.name}>{drone.name}</Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            {strings.drones.serialAndModel(drone.serialNumber, drone.model)}
+          </Text>
+        </View>
 
-      {drone.state ? (
-        <StateDetails state={drone.state} now={now} />
-      ) : (
-        <Text style={styles.noData}>{strings.drones.noData}</Text>
-      )}
+        {drone.state ? (
+          <StateDetails state={drone.state} now={now} />
+        ) : (
+          <Text style={styles.noData}>{strings.drones.noData}</Text>
+        )}
+      </Pressable>
     </View>
   );
 }
@@ -56,14 +64,17 @@ function StateDetails({ state, now }: { state: DroneState; now: number }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: spacing.lg,
-    gap: spacing.md,
+  clip: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+    overflow: 'hidden',
     elevation: 1,
+  },
+  card: {
+    padding: spacing.lg,
+    gap: spacing.md,
   },
   identity: {
     gap: 2,
