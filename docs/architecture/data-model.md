@@ -35,7 +35,7 @@ All timestamps are `timestamptz` in UTC.
 | role | text | `Admin` \| `Operator` |
 | created_at | timestamptz | |
 
-No self-signup. Users are seeded (1 admin, 2 operators) in Development.
+No self-signup. Users, drones and assignments are seeded in Development (1 admin, 2 operators, 5 drones); no drone state is seeded.
 
 ### `drones` — identity
 | Column | Type | Notes |

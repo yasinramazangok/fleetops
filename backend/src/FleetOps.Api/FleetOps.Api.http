@@ -26,7 +26,7 @@ Content-Type: application/json
 GET {{baseUrl}}/api/auth/me
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
-### Login as operator1 (demo credentials; assigned to UAV-01 and UAV-02)
+### Login as operator1 (demo credentials; assigned to UAV-01, UAV-02 and UAV-05)
 # @name operatorLogin
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
@@ -36,12 +36,12 @@ Content-Type: application/json
   "password": "FleetOps123!"
 }
 
-### Drones as admin (expected: all 4 seeded drones, ordered by name)
+### Drones as admin (expected: all 5 seeded drones, ordered by name)
 # @name adminDrones
 GET {{baseUrl}}/api/drones
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
-### Drones as operator1 (expected: UAV-01, UAV-02 only)
+### Drones as operator1 (expected: UAV-01, UAV-02, UAV-05 only)
 GET {{baseUrl}}/api/drones
 Authorization: Bearer {{operatorLogin.response.body.$.accessToken}}
 

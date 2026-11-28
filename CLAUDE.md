@@ -75,7 +75,8 @@ Components never reference each other's code. They communicate only through the 
 
 ## Simulator
 
-- Acts as a field gateway for 4 drones (serials `FO-UAV-0001` … `0004`), sends one message per drone every ~2 s to `POST /api/telemetry` with `X-Gateway-Key`.
+- Acts as a field gateway for 5 drones (serials `FO-UAV-0001` … `0005`), sends one message per drone every ~2 s to `POST /api/telemetry` with `X-Gateway-Key`.
+- `FO-UAV-0005` joins late: it sends nothing for the first 120 s after the simulator starts, to show a newly registered drone coming online (no state until its first message).
 - Flight lifecycle per drone: `Idle → TakingOff → InFlight → Returning → Landing → Idle`; position moves along a simple path around the home point; battery decreases; altitude/speed go to 0 when idle.
 - Scenarios (configurable): normal flight; low battery → early return; signal loss (stop sending for ~20 s, then resume); occasional duplicate (resend same `messageId`); occasional out-of-order (send an older message late).
 - Deterministic with a configurable random seed. Retries on network errors with the same `messageId`.
