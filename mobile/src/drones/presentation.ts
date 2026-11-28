@@ -4,7 +4,13 @@ import type { UserRole } from '@/auth/types';
 import { strings } from '@/strings';
 import type { StatusTone } from '@/theme';
 
-import type { ConnectivityStatus, DroneState, OperationalStatus } from './types';
+import type {
+  ConnectivityStatus,
+  DroneState,
+  FlightStatus,
+  OperationalStatus,
+  TrackPoint,
+} from './types';
 
 export type StatusView = { label: string; tone: StatusTone };
 
@@ -25,6 +31,45 @@ const connectivityTones: Record<ConnectivityStatus, StatusTone> = {
 
 export function connectivityStatusView(status: ConnectivityStatus): StatusView {
   return { label: strings.labels.connectivity[status], tone: connectivityTones[status] };
+}
+
+export function flightStatusView(status: FlightStatus): StatusView {
+  return {
+    label: strings.labels.flightStatus[status],
+    tone: status === 'InProgress' ? 'info' : 'neutral',
+  };
+}
+
+/** Length of a flight; an open flight is measured up to `now`. Null when the start is unreadable. */
+export function flightDurationMs(startedAt: string, endedAt: string | null, now: number): number | null {
+  const start = Date.parse(startedAt);
+  const end = endedAt === null ? now : Date.parse(endedAt);
+  return Number.isNaN(start) || Number.isNaN(end) ? null : end - start;
+}
+
+export type TrackSummary = {
+  pointCount: number;
+  firstAt: string;
+  lastAt: string;
+  maxAltitudeM: number;
+  batteryStartPct: number;
+  batteryEndPct: number;
+};
+
+/** Figures derived from a track ordered by `recordedAt`. Null for an empty track. */
+export function summarizeTrack(points: readonly TrackPoint[]): TrackSummary | null {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined) return null;
+
+  return {
+    pointCount: points.length,
+    firstAt: first.recordedAt,
+    lastAt: last.recordedAt,
+    maxAltitudeM: Math.max(...points.map((p) => p.altitudeM)),
+    batteryStartPct: Math.round(first.batteryPct),
+    batteryEndPct: Math.round(last.batteryPct),
+  };
 }
 
 export function roleLabel(role: UserRole): string {

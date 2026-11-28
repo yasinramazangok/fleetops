@@ -30,3 +30,26 @@ export type DroneSummary = {
   /** Null until the drone's first telemetry. */
   state: DroneState | null;
 };
+
+/** `GET /api/drones/{id}` returns the same shape as a list item. */
+export type DroneDetail = DroneSummary;
+
+export type FlightStatus = 'InProgress' | 'Completed';
+
+export type FlightSummary = {
+  id: string;
+  droneId: string;
+  startedAt: string;
+  endedAt: string | null;
+  status: FlightStatus;
+};
+
+export type TrackPoint = {
+  recordedAt: string;
+  latitude: number;
+  longitude: number;
+  altitudeM: number;
+  speedMps: number;
+  batteryPct: number;
+  status: OperationalStatus;
+};
