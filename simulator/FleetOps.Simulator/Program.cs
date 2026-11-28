@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 // Step S4: fly every seeded drone through its flight cycle, staggered, and send their telemetry
-// concurrently on a fixed interval until Ctrl+C.
+// concurrently on a fixed interval until Ctrl+C. One drone joins late (see LateJoinSerial).
 // Talks to the backend over HTTP only, like a field gateway (api-contract.md §1).
 
 // Copy of the drones in DevelopmentSeeder (serial, home point); the simulator must not reference
@@ -14,9 +14,14 @@ using System.Text.Json;
     ("FO-UAV-0002", 36.9000, 34.9040),
     ("FO-UAV-0003", 36.9035, 34.9000),
     ("FO-UAV-0004", 36.9035, 34.9040),
+    ("FO-UAV-0005", 36.9070, 34.9020),
 ];
 
 const int StaggerSeconds = 25; // extra initial idle per drone index, so the drones are in different phases
+// This drone sends nothing until the delay has passed, then starts its normal cycle:
+// it demonstrates a newly registered drone coming online (no state until its first message).
+const string LateJoinSerial = "FO-UAV-0005";
+const int LateJoinDelaySeconds = 120;
 const int DefaultIntervalMs = 2000;
 const int MinimumIntervalMs = 200;
 
@@ -71,17 +76,23 @@ using var http = new HttpClient { BaseAddress = baseUri, Timeout = TimeSpan.From
 using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(intervalMs));
 
 var startedAt = DateTimeOffset.UtcNow;
+var lateJoinAt = startedAt.AddSeconds(LateJoinDelaySeconds);
 var simulations = drones
-    .Select((drone, index) => new DroneSimulation(
-        drone.Serial,
-        drone.HomeLatitude,
-        drone.HomeLongitude,
-        startedAt,
-        TimeSpan.FromSeconds(index * StaggerSeconds)))
+    .Select((drone, index) =>
+    {
+        // A late joiner's clock starts when it joins, so it begins Idle at home with no extra stagger.
+        var isLate = drone.Serial == LateJoinSerial;
+        var joinsAt = isLate ? lateJoinAt : startedAt;
+        var stagger = isLate ? TimeSpan.Zero : TimeSpan.FromSeconds(index * StaggerSeconds);
+        var simulation = new DroneSimulation(drone.Serial, drone.HomeLatitude, drone.HomeLongitude, joinsAt, stagger);
+        return (Simulation: simulation, JoinsAt: joinsAt);
+    })
     .ToArray();
 
+var onTimeCount = simulations.Count(s => s.JoinsAt == startedAt);
 Console.WriteLine(
-    $"Sending {simulations.Length} drones every {intervalMs} ms to {new Uri(baseUri, "api/telemetry")}. Ctrl+C to stop.");
+    $"Sending {onTimeCount} drones every {intervalMs} ms to {new Uri(baseUri, "api/telemetry")}; "
+    + $"{LateJoinSerial} joins after {LateJoinDelaySeconds} s. Ctrl+C to stop.");
 
 try
 {
@@ -90,8 +101,9 @@ try
         // Next() runs before each send starts, so no simulation is touched concurrently.
         // SendOnceAsync handles its own network errors, so one drone's failure does not affect the others.
         var now = DateTimeOffset.UtcNow;
-        await Task.WhenAll(simulations.Select(simulation =>
-            SendOnceAsync(http, gatewayKey, simulation.Next(now), cts.Token)));
+        await Task.WhenAll(simulations
+            .Where(s => now >= s.JoinsAt)
+            .Select(s => SendOnceAsync(http, gatewayKey, s.Simulation.Next(now), cts.Token)));
     }
     while (await timer.WaitForNextTickAsync(cts.Token));
 }
