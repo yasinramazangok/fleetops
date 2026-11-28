@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FleetOps.Api.Common;
 using FleetOps.Api.Data;
 using FleetOps.Api.Features.Auth;
+using FleetOps.Api.Features.Connectivity;
 using FleetOps.Api.Features.Drones;
 using FleetOps.Api.Features.Flights;
 using FleetOps.Api.Features.Telemetry;
@@ -21,6 +22,7 @@ builder.Services.AddAuthFeature(builder.Configuration);
 builder.Services.AddTelemetryFeature(builder.Configuration);
 builder.Services.AddDronesFeature();
 builder.Services.AddFlightsFeature();
+builder.Services.AddConnectivityFeature(builder.Configuration);
 
 var app = builder.Build();
 

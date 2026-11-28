@@ -106,6 +106,25 @@ public sealed class StartupConfigurationTests
         Assert.DoesNotContain(shortKey, error.Message);
     }
 
+    [Theory]
+    [InlineData("5", "60", "60", "Connectivity:StaleAfterSeconds must be greater than 0 and less than Connectivity:OfflineAfterSeconds")]
+    [InlineData("5", "61", "60", "Connectivity:StaleAfterSeconds must be greater than 0 and less than Connectivity:OfflineAfterSeconds")]
+    [InlineData("5", "0", "60", "Connectivity:StaleAfterSeconds must be greater than 0 and less than Connectivity:OfflineAfterSeconds")]
+    [InlineData("0", "10", "60", "Connectivity:CheckIntervalSeconds must be greater than 0")]
+    public void Fails_with_invalid_connectivity_thresholds(string interval, string stale, string offline, string expected)
+    {
+        using var factory = CreateFactory("Development", new()
+        {
+            ["Connectivity:CheckIntervalSeconds"] = interval,
+            ["Connectivity:StaleAfterSeconds"] = stale,
+            ["Connectivity:OfflineAfterSeconds"] = offline,
+        });
+
+        var error = AssertStartupFails(factory);
+
+        Assert.Contains(expected, error.Message);
+    }
+
     private static WebApplicationFactory<Program> CreateFactory(string environment, Dictionary<string, string?> settings) =>
         new FleetOpsApiFactory().WithWebHostBuilder(builder =>
         {

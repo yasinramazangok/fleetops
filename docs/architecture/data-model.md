@@ -134,6 +134,15 @@ Transitions are persisted (incrementing `version`) and broadcast. Thresholds are
 
 Connectivity is independent of operational status: a drone can be `InFlight` and `Stale` — "last known: flying; no fresh data". Missing telemetry does not mean the drone is down.
 
+Implementation notes (`ConnectivityService` + `ConnectivityMonitor`):
+- Configuration section `Connectivity`: `CheckIntervalSeconds` (default 5), `StaleAfterSeconds` (10), `OfflineAfterSeconds` (60). Startup fails unless the interval is positive and `0 < StaleAfterSeconds < OfflineAfterSeconds`.
+- Boundaries: elapsed exactly 10 s is still `Online`; exactly 60 s is still `Stale`.
+- The check only moves a drone **down** (`Online → Stale`, `Online/Stale → Offline`). Recovery to `Online` happens through ingestion, which sets `Online` on every in-order message (rule 8).
+- Candidates are filtered in the database; only rows whose status must change are loaded and updated (`connectivity_status`, `version + 1`).
+- Concurrency: each drone is saved separately with `version` as the concurrency token. If ingestion updated the row meanwhile, the staleness update conflicts and that drone is skipped for this round — the fresher telemetry wins. The check never retries in a way that could overwrite telemetry. (If the staleness update commits first, ingestion's own conflict retry re-reads the row.)
+- A drone without a `drone_states` row is not evaluated.
+- An out-of-order message does not refresh `last_received_at` (rule 6), so late messages alone cannot keep a drone `Online`.
+
 ## Assumptions
 
 - Telemetry interval ~2 s in the demo; Stale/Offline thresholds of 10 s / 60 s make loss observable. Real values depend on the device's reporting rate and must be agreed with the operations team.
@@ -145,3 +154,4 @@ Connectivity is independent of operational status: a drone can be `InFlight` and
 - **One shared gateway key** instead of per-device credentials. A real system would issue per-device or per-gateway credentials with rotation and revocation.
 - No telemetry retention policy or table partitioning; a production system would partition `telemetry_records` by time and define retention.
 - Status-change events are not stored separately; flights and telemetry cover "previous activity".
+- An open flight is **not** closed when a drone goes `Offline`: the drone may still be flying. The flight closes on the next in-order `Idle` message (rule 7).
