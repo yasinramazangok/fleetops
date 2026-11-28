@@ -3,6 +3,7 @@ using FleetOps.Api.Common;
 using FleetOps.Api.Data;
 using FleetOps.Api.Features.Auth;
 using FleetOps.Api.Features.Drones;
+using FleetOps.Api.Features.Flights;
 using FleetOps.Api.Features.Telemetry;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,6 +20,7 @@ builder.Services.AddDbContext<AppDbContext>((services, options) => options
 builder.Services.AddAuthFeature(builder.Configuration);
 builder.Services.AddTelemetryFeature(builder.Configuration);
 builder.Services.AddDronesFeature();
+builder.Services.AddFlightsFeature();
 
 var app = builder.Build();
 
@@ -33,6 +35,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapAuthEndpoints();
 app.MapTelemetryEndpoints();
 app.MapDroneEndpoints();
+app.MapFlightEndpoints();
 
 await app.RunAsync();
 

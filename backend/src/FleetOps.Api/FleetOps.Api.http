@@ -8,6 +8,10 @@
 # droneId: any drone (admin sees all). unassignedDroneId: a drone NOT assigned to operator1 (e.g. UAV-03).
 @droneId = paste-a-drone-id-here
 @unassignedDroneId = paste-an-unassigned-drone-id-here
+# Flight ids for the track requests: paste from the 'Flights as admin' response (needs telemetry first,
+# e.g. the simulator or the 'Send telemetry' request below). unassignedFlightId: a flight of @unassignedDroneId.
+@flightId = paste-a-flight-id-here
+@unassignedFlightId = paste-an-unassigned-flight-id-here
 
 ### Health
 GET {{baseUrl}}/health
@@ -55,6 +59,31 @@ Authorization: Bearer {{operatorLogin.response.body.$.accessToken}}
 
 ### Drone detail for an unknown id (expected 404, same body as above)
 GET {{baseUrl}}/api/drones/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Flights as admin (set @droneId first; expected 200, newest first, in-progress included)
+# @name adminFlights
+GET {{baseUrl}}/api/drones/{{droneId}}/flights?limit=20
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Flights as operator1 for a drone not assigned to them (set @unassignedDroneId first; expected 404)
+GET {{baseUrl}}/api/drones/{{unassignedDroneId}}/flights
+Authorization: Bearer {{operatorLogin.response.body.$.accessToken}}
+
+### Flights with an out-of-range limit (expected 400 with a "limit" field error; 1..100 allowed)
+GET {{baseUrl}}/api/drones/{{droneId}}/flights?limit=0
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Flight track as admin (set @flightId first; expected 200, ordered by recordedAt)
+GET {{baseUrl}}/api/flights/{{flightId}}/track
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### Flight track as operator1 for a flight of an unassigned drone (set @unassignedFlightId first; expected 404)
+GET {{baseUrl}}/api/flights/{{unassignedFlightId}}/track
+Authorization: Bearer {{operatorLogin.response.body.$.accessToken}}
+
+### Flight track for an unknown id (expected 404, same body as above)
+GET {{baseUrl}}/api/flights/00000000-0000-0000-0000-000000000000/track
 Authorization: Bearer {{login.response.body.$.accessToken}}
 
 ### Login with wrong password (expected 401)
