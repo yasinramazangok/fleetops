@@ -1,5 +1,6 @@
 using System.Text;
 using FleetOps.Api.Features.Auth;
+using FleetOps.Api.Features.Connectivity;
 using FleetOps.Api.Features.Telemetry;
 using Microsoft.Extensions.Options;
 
@@ -26,6 +27,26 @@ public static class StartupConfigurationValidator
 
         var gateway = app.Services.GetRequiredService<IOptions<GatewayOptions>>().Value;
         ValidateSecret($"{GatewayOptions.SectionName}:{nameof(GatewayOptions.Key)}", gateway.Key, app.Environment);
+
+        ValidateConnectivity(app.Services.GetRequiredService<IOptions<ConnectivityOptions>>().Value);
+    }
+
+    private static void ValidateConnectivity(ConnectivityOptions options)
+    {
+        const string section = ConnectivityOptions.SectionName;
+
+        if (options.CheckIntervalSeconds <= 0)
+        {
+            throw new InvalidOperationException(
+                $"{section}:{nameof(ConnectivityOptions.CheckIntervalSeconds)} must be greater than 0.");
+        }
+
+        if (options.StaleAfterSeconds <= 0 || options.StaleAfterSeconds >= options.OfflineAfterSeconds)
+        {
+            throw new InvalidOperationException(
+                $"{section}:{nameof(ConnectivityOptions.StaleAfterSeconds)} must be greater than 0 and less than " +
+                $"{section}:{nameof(ConnectivityOptions.OfflineAfterSeconds)}.");
+        }
     }
 
     private static void ValidateSecret(string settingName, string value, IHostEnvironment environment)
