@@ -32,7 +32,9 @@ backend/
     Data/                                         DbContext, entities, migrations, seed
     Common/                                       access rule, errors, config checks
   tests/FleetOps.Api.Tests/
-simulator/FleetOps.Simulator/
+simulator/
+  FleetOps.Simulator/                             Program (HTTP + loop), Fleet, DroneSimulation, ScenarioDirector, RetryPolicy
+  FleetOps.Simulator.Tests/
 mobile/
 docs/
 docker-compose.yml
@@ -78,9 +80,11 @@ Components never reference each other's code. They communicate only through the 
 - Acts as a field gateway for 5 drones (serials `FO-UAV-0001` … `0005`), sends one message per drone every ~2 s to `POST /api/telemetry` with `X-Gateway-Key`.
 - `FO-UAV-0005` joins late: it sends nothing for the first 120 s after the simulator starts, to show a newly registered drone coming online (no state until its first message).
 - Flight lifecycle per drone: `Idle → TakingOff → InFlight → Returning → Landing → Idle`; position moves along a simple path around the home point; battery decreases; altitude/speed go to 0 when idle.
-- Scenarios (configurable): normal flight; low battery → early return; signal loss (stop sending for ~20 s, then resume); occasional duplicate (resend same `messageId`); occasional out-of-order (send an older message late).
-- Deterministic with a configurable random seed. Retries on network errors with the same `messageId`.
-- Configuration via environment: `API_BASE_URL`, `GATEWAY_KEY`, interval, seed.
+- Scenarios (on by default, `SIM_SCENARIOS=off` for the plain cycle), each tagged in the output line: low battery → early return (`FO-UAV-0003` has a worn battery: charges to 55 %, drains 5× faster, returns at 25 %, recharges in Idle); signal loss on a fixed schedule (first gap 60 s after start, then every 3 min, rotating through the joined drones in fleet order; the drone stops sending for 20 s, then resumes; one drone at a time; the flight model keeps running); occasional random duplicate (resend same `messageId`); occasional random out-of-order (hold a message back, send it after the next one). Schedule, rates and durations are named constants in `ScenarioDirector`.
+- Deterministic: signal loss by schedule; duplicate/out-of-order from one `Random` seeded from `SIM_SEED`; same seed → same scenario decisions in the same order. Decision logic (`ScenarioDirector`, `DroneSimulation`, `RetryPolicy`) has no HTTP; `Program.cs` only executes it.
+- Retries network errors, timeouts and 5xx with the same `messageId`, up to 3 times (0.5 s, 1 s, 2 s); never 4xx. A drone whose previous send is still running skips that tick, so one drone's retries never delay the others.
+- Configuration via environment: `API_BASE_URL`, `GATEWAY_KEY`, `SIM_INTERVAL_MS` (default 2000), `SIM_SEED` (default fixed), `SIM_SCENARIOS` (`on`/`off`).
+- Tests: `simulator/FleetOps.Simulator.slnx` (unit tests only, no backend); CI in `.github/workflows/simulator-ci.yml`.
 
 ## Mobile
 

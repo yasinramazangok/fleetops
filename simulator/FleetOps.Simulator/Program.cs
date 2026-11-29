@@ -1,37 +1,27 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-// Step S4: fly every seeded drone through its flight cycle, staggered, and send their telemetry
-// concurrently on a fixed interval until Ctrl+C. One drone joins late (see LateJoinSerial).
+// Fly every seeded drone through its flight cycle (see Fleet), let ScenarioDirector decide what each tick
+// sends, and send it on a fixed interval until Ctrl+C. This file only executes those decisions.
 // Talks to the backend over HTTP only, like a field gateway (api-contract.md §1).
 
-// Copy of the drones in DevelopmentSeeder (serial, home point); the simulator must not reference
-// backend code, so keep this in sync by hand.
-(string Serial, double HomeLatitude, double HomeLongitude)[] drones =
-[
-    ("FO-UAV-0001", 36.9000, 34.9000),
-    ("FO-UAV-0002", 36.9000, 34.9040),
-    ("FO-UAV-0003", 36.9035, 34.9000),
-    ("FO-UAV-0004", 36.9035, 34.9040),
-    ("FO-UAV-0005", 36.9070, 34.9020),
-];
-
-const int StaggerSeconds = 25; // extra initial idle per drone index, so the drones are in different phases
-// This drone sends nothing until the delay has passed, then starts its normal cycle:
-// it demonstrates a newly registered drone coming online (no state until its first message).
-const string LateJoinSerial = "FO-UAV-0005";
-const int LateJoinDelaySeconds = 120;
 const int DefaultIntervalMs = 2000;
 const int MinimumIntervalMs = 200;
+const int DefaultSeed = 20261129;
 
 var apiBaseUrl = Environment.GetEnvironmentVariable("API_BASE_URL");
 var gatewayKey = Environment.GetEnvironmentVariable("GATEWAY_KEY");
 var intervalSetting = Environment.GetEnvironmentVariable("SIM_INTERVAL_MS");
+var seedSetting = Environment.GetEnvironmentVariable("SIM_SEED");
+var scenariosSetting = Environment.GetEnvironmentVariable("SIM_SCENARIOS");
 
 var problems = new List<string>();
 Uri? baseUri = null;
 var intervalMs = DefaultIntervalMs;
+var seed = DefaultSeed;
+var scenariosEnabled = true;
 
 if (string.IsNullOrWhiteSpace(apiBaseUrl))
 {
@@ -55,6 +45,24 @@ if (!string.IsNullOrWhiteSpace(intervalSetting)
     problems.Add($"SIM_INTERVAL_MS must be a whole number of milliseconds, at least {MinimumIntervalMs}.");
 }
 
+if (!string.IsNullOrWhiteSpace(seedSetting)
+    && !int.TryParse(seedSetting, NumberStyles.None, CultureInfo.InvariantCulture, out seed))
+{
+    problems.Add("SIM_SEED must be a non-negative whole number.");
+}
+
+if (!string.IsNullOrWhiteSpace(scenariosSetting))
+{
+    if (string.Equals(scenariosSetting, "off", StringComparison.OrdinalIgnoreCase))
+    {
+        scenariosEnabled = false;
+    }
+    else if (!string.Equals(scenariosSetting, "on", StringComparison.OrdinalIgnoreCase))
+    {
+        problems.Add("SIM_SCENARIOS must be 'on' or 'off'.");
+    }
+}
+
 if (problems.Count > 0 || baseUri is null || gatewayKey is null)
 {
     foreach (var problem in problems)
@@ -76,34 +84,61 @@ using var http = new HttpClient { BaseAddress = baseUri, Timeout = TimeSpan.From
 using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(intervalMs));
 
 var startedAt = DateTimeOffset.UtcNow;
-var lateJoinAt = startedAt.AddSeconds(LateJoinDelaySeconds);
-var simulations = drones
-    .Select((drone, index) =>
-    {
-        // A late joiner's clock starts when it joins, so it begins Idle at home with no extra stagger.
-        var isLate = drone.Serial == LateJoinSerial;
-        var joinsAt = isLate ? lateJoinAt : startedAt;
-        var stagger = isLate ? TimeSpan.Zero : TimeSpan.FromSeconds(index * StaggerSeconds);
-        var simulation = new DroneSimulation(drone.Serial, drone.HomeLatitude, drone.HomeLongitude, joinsAt, stagger);
-        return (Simulation: simulation, JoinsAt: joinsAt);
-    })
-    .ToArray();
+var fleet = Fleet.Create(startedAt, scenariosEnabled);
+var director = new ScenarioDirector(
+    seed, scenariosEnabled, startedAt, fleet.Select(d => (d.Simulation.SerialNumber, d.JoinsAt)).ToArray());
 
-var onTimeCount = simulations.Count(s => s.JoinsAt == startedAt);
+// Each drone's sends run on their own, so one drone's retries never hold up the others.
+var sending = fleet.Select(_ => Task.CompletedTask).ToArray();
+
+var onTimeCount = fleet.Count(d => d.JoinsAt == startedAt);
 Console.WriteLine(
     $"Sending {onTimeCount} drones every {intervalMs} ms to {new Uri(baseUri, "api/telemetry")}; "
-    + $"{LateJoinSerial} joins after {LateJoinDelaySeconds} s. Ctrl+C to stop.");
+    + $"{Fleet.LateJoinSerial} joins after {Fleet.LateJoinDelaySeconds} s. "
+    + $"Scenarios {(scenariosEnabled ? $"on (seed {seed})" : "off")}. Ctrl+C to stop.");
 
 try
 {
     do
     {
-        // Next() runs before each send starts, so no simulation is touched concurrently.
-        // SendOnceAsync handles its own network errors, so one drone's failure does not affect the others.
+        // All decisions are made here, on the loop, in fleet order: the simulations and the director are
+        // never touched concurrently, and the same seed gives the same decisions.
         var now = DateTimeOffset.UtcNow;
-        await Task.WhenAll(simulations
-            .Where(s => now >= s.JoinsAt)
-            .Select(s => SendOnceAsync(http, gatewayKey, s.Simulation.Next(now), cts.Token)));
+
+        for (var i = 0; i < fleet.Length; i++)
+        {
+            var (simulation, joinsAt) = fleet[i];
+            if (now < joinsAt)
+            {
+                continue;
+            }
+
+            var message = simulation.Next(now);
+            var plan = director.Plan(message, now);
+
+            if (simulation.StartedLowBatteryReturn)
+            {
+                Console.WriteLine($"{Now()} {simulation.SerialNumber} [low battery → return] {message.BatteryPct} %");
+            }
+
+            if (plan.Event is not null)
+            {
+                Console.WriteLine($"{Now()} {simulation.SerialNumber} {plan.Event}");
+            }
+
+            if (plan.Sends.Count == 0)
+            {
+                continue;
+            }
+
+            if (!sending[i].IsCompleted)
+            {
+                Console.Error.WriteLine($"{Now()} {simulation.SerialNumber} skipped (previous send still running)");
+                continue;
+            }
+
+            sending[i] = SendInOrderAsync(http, gatewayKey, plan.Sends, cts.Token);
+        }
     }
     while (await timer.WaitForNextTickAsync(cts.Token));
 }
@@ -111,35 +146,81 @@ catch (OperationCanceledException) when (cts.IsCancellationRequested)
 {
 }
 
+await Task.WhenAll(sending);
 Console.WriteLine("stopped");
 return 0;
 
-static async Task SendOnceAsync(HttpClient http, string gatewayKey, TelemetryMessage message, CancellationToken ct)
+// One after the other: a late or duplicate message must reach the backend after the message before it.
+static async Task SendInOrderAsync(HttpClient http, string gatewayKey, IReadOnlyList<Outgoing> sends, CancellationToken ct)
 {
-    using var request = new HttpRequestMessage(HttpMethod.Post, "api/telemetry")
-    {
-        Content = JsonContent.Create(message, options: JsonSerializerOptions.Web),
-    };
-    request.Headers.Add("X-Gateway-Key", gatewayKey);
-
     try
     {
-        using var response = await http.SendAsync(request, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-
-        var detail = response.IsSuccessStatusCode
-            ? ReadStringProperty(body, "result") ?? "(unexpected body)"
-            : ReadStringProperty(body, "title") ?? response.ReasonPhrase ?? "(no reason)";
-
-        Console.WriteLine($"{Now()} {message.SerialNumber} {message.Status} {(int)response.StatusCode} {detail}");
+        foreach (var outgoing in sends)
+        {
+            await SendWithRetryAsync(http, gatewayKey, outgoing, ct);
+        }
     }
     catch (OperationCanceledException) when (ct.IsCancellationRequested)
     {
-        throw;
     }
-    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+}
+
+// Every attempt sends the same message (same messageId); RetryPolicy decides whether to try again.
+static async Task SendWithRetryAsync(HttpClient http, string gatewayKey, Outgoing outgoing, CancellationToken ct)
+{
+    var message = outgoing.Message;
+    var tag = outgoing.Tag is null ? "" : $" {outgoing.Tag}";
+
+    for (var retries = 0; ; retries++)
     {
-        Console.Error.WriteLine($"{Now()} {message.SerialNumber} {message.Status} error: {ex.Message}");
+        HttpStatusCode? status = null;
+        string failure;
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "api/telemetry")
+            {
+                Content = JsonContent.Create(message, options: JsonSerializerOptions.Web),
+            };
+            request.Headers.Add("X-Gateway-Key", gatewayKey);
+
+            using var response = await http.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            status = response.StatusCode;
+
+            var detail = response.IsSuccessStatusCode
+                ? ReadStringProperty(body, "result") ?? "(unexpected body)"
+                : ReadStringProperty(body, "title") ?? response.ReasonPhrase ?? "(no reason)";
+
+            if (response.IsSuccessStatusCode || RetryPolicy.DelayBeforeRetry(retries, status) is null)
+            {
+                Console.WriteLine($"{Now()} {message.SerialNumber} {message.Status} {(int)status} {detail}{tag}");
+                return;
+            }
+
+            failure = $"{(int)status} {detail}";
+        }
+        catch (HttpRequestException ex)
+        {
+            failure = ex.Message;
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            failure = "timeout";
+        }
+
+        var delay = RetryPolicy.DelayBeforeRetry(retries, status);
+        if (delay is null)
+        {
+            Console.Error.WriteLine(
+                $"{Now()} {message.SerialNumber} {message.Status} error: {failure}{tag} (gave up after {retries} retries)");
+            return;
+        }
+
+        Console.Error.WriteLine(
+            $"{Now()} {message.SerialNumber} retry {retries + 1}/{RetryPolicy.MaxRetries} "
+            + $"in {delay.Value.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture)} s: {failure}{tag}");
+        await Task.Delay(delay.Value, ct);
     }
 }
 

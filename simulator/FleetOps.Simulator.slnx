@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FleetOps.Simulator/FleetOps.Simulator.csproj" />
+  <Project Path="FleetOps.Simulator.Tests/FleetOps.Simulator.Tests.csproj" />
+</Solution>
