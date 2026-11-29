@@ -1,6 +1,7 @@
 using FleetOps.Api.Data;
 using FleetOps.Api.Data.Entities;
 using FleetOps.Api.Features.Connectivity;
+using FleetOps.Api.Features.Drones;
 using FleetOps.Api.Features.Telemetry;
 using FleetOps.Api.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -120,6 +121,7 @@ public sealed class ConnectivityServiceTests(PostgresApiFixture fixture)
             scope.ServiceProvider.GetRequiredService<AppDbContext>(),
             new FixedTimeProvider(now),
             Options.Create(new ConnectivityOptions()),
+            scope.ServiceProvider.GetRequiredService<IDroneStateNotifier>(),
             NullLogger<ConnectivityService>.Instance);
         return await service.RunOnceAsync(CancellationToken.None);
     }

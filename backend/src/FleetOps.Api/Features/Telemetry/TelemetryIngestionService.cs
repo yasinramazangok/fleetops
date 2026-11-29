@@ -1,5 +1,6 @@
 using FleetOps.Api.Data;
 using FleetOps.Api.Data.Entities;
+using FleetOps.Api.Features.Drones;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -11,6 +12,7 @@ namespace FleetOps.Api.Features.Telemetry;
 public sealed class TelemetryIngestionService(
     AppDbContext db,
     TimeProvider timeProvider,
+    IDroneStateNotifier notifier,
     ILogger<TelemetryIngestionService> logger)
 {
     private const string MessageIdUniqueIndex = "ix_telemetry_records_drone_id_message_id";
@@ -125,9 +127,26 @@ public sealed class TelemetryIngestionService(
             logger.LogDebug(
                 "Telemetry message {MessageId} accepted for drone {DroneId}; state version {Version}, flight {FlightId}.",
                 messageId, droneId, state.Version, flightId);
+
+            // Only an accepted in-order message changes the current state; duplicates and late messages push nothing.
+            await NotifyAsync(DroneStateResponse.From(state));
         }
 
         return result;
+    }
+
+    /// <summary>The state is already committed: a failed push is logged and never fails ingestion.</summary>
+    private async Task NotifyAsync(DroneStateResponse state)
+    {
+        try
+        {
+            await notifier.DroneStateChangedAsync(state);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex, "Failed to push state version {Version} of drone {DroneId}.", state.Version, state.DroneId);
+        }
     }
 
     /// <summary>
