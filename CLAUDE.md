@@ -20,20 +20,20 @@ These documents are the source of truth. **Do not change a decision silently.** 
 | Simulator | .NET 10 console app, sends telemetry over HTTP |
 | Mobile | React Native (Expo) + TypeScript, `@microsoft/signalr`, `react-native-maps` |
 | Tests | xUnit, `WebApplicationFactory`, Testcontainers (PostgreSQL) |
-| Local run | Docker Compose: postgres + backend + simulator |
+| Local run | Docker Compose: postgres + backend + simulator; `docker compose up --build`, no `.env` needed |
 
 ## Repository layout
 
 ```
 backend/
-  src/FleetOps.Api/
+  src/FleetOps.Api/                               Dockerfile (build context: backend/)
     Features/{Auth,Drones,Telemetry,Flights}/   endpoints (thin) + services (rules)
     Realtime/                                     FleetHub
     Data/                                         DbContext, entities, migrations, seed
     Common/                                       access rule, errors, config checks
   tests/FleetOps.Api.Tests/
 simulator/
-  FleetOps.Simulator/                             Program (HTTP + loop), Fleet, DroneSimulation, ScenarioDirector, RetryPolicy
+  FleetOps.Simulator/                             Program (HTTP + loop), Fleet, DroneSimulation, ScenarioDirector, RetryPolicy, Dockerfile (context: simulator/)
   FleetOps.Simulator.Tests/
 mobile/
 docs/
@@ -53,7 +53,7 @@ Components never reference each other's code. They communicate only through the 
 - One access rule (drone visibility per user) used by every REST query and by the hub when assigning groups. Filter in the database query. Not-permitted resources return `404`.
 
 **Security**
-- Never commit secrets. Configuration comes from environment variables; `.env` is git-ignored; keep `.env.example` updated with `dev-only-…` values.
+- Never commit secrets. Configuration comes from environment variables; `.env` is git-ignored and optional. `docker-compose.yml` has the same `dev-only-…` defaults as `.env.example` (`${VAR:-default}`); keep both in step.
 - Fail fast at startup: missing key, key < 32 bytes, or a `dev-only` key outside Development → throw.
 - Do not log tokens, passwords, gateway keys, or query strings on `/hubs/fleet`.
 - Gateway key protects only `POST /api/telemetry`; user JWTs are not accepted there.
@@ -84,12 +84,13 @@ Components never reference each other's code. They communicate only through the 
 - Deterministic: signal loss by schedule; duplicate/out-of-order from one `Random` seeded from `SIM_SEED`; same seed → same scenario decisions in the same order. Decision logic (`ScenarioDirector`, `DroneSimulation`, `RetryPolicy`) has no HTTP; `Program.cs` only executes it.
 - Retries network errors, timeouts and 5xx with the same `messageId`, up to 3 times (0.5 s, 1 s, 2 s); never 4xx. A drone whose previous send is still running skips that tick, so one drone's retries never delay the others.
 - Configuration via environment: `API_BASE_URL`, `GATEWAY_KEY`, `SIM_INTERVAL_MS` (default 2000), `SIM_SEED` (default fixed), `SIM_SCENARIOS` (`on`/`off`).
+- In Compose: `API_BASE_URL=http://backend:8080`, starts after the backend healthcheck (`/health`) passes; stops cleanly on SIGTERM.
 - Tests: `simulator/FleetOps.Simulator.slnx` (unit tests only, no backend); CI in `.github/workflows/simulator-ci.yml`.
 
 ## Mobile
 
 - Screens: Login → Drone list (status, connectivity, battery, last seen; optional counters) → Drone detail (state + map marker + flights) → Flight detail (track on map / list).
-- Backend URL comes from configuration (`EXPO_PUBLIC_API_URL`), never hard-coded `localhost`.
+- Backend URL: `EXPO_PUBLIC_API_URL` if set; otherwise, in development, derived from the Metro host Expo Go loaded the bundle from (`Constants.expoConfig.hostUri` → `http://<host>:5210`). Never hard-coded `localhost`. `mobile/.env` is optional.
 - Token stored with `expo-secure-store`. On `401` → back to login.
 - Real-time: one SignalR connection after login; `withAutomaticReconnect`; fetch snapshot (`GET /api/drones`) on connect, on `onreconnected` and on app foreground; apply a state only if its `version` is greater than the stored one; show a "Connection lost — data may be outdated" banner when disconnected.
 - No hard-coded sample data presented as live data.

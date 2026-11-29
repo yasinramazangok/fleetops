@@ -1,12 +1,22 @@
+# Local demo: postgres + backend + simulator. Runs without a .env file: every setting has a
+# DEVELOPMENT-ONLY default here (the same values as .env.example); a .env file only overrides them.
+# The backend refuses dev-only keys outside Development (ADR-005).
+
+x-postgres-db: &postgres-db ${POSTGRES_DB:-fleetops}
+x-postgres-user: &postgres-user ${POSTGRES_USER:-fleetops}
+x-postgres-password: &postgres-password ${POSTGRES_PASSWORD:-dev-only-fleetops}
+x-gateway-key: &gateway-key ${GATEWAY_KEY:-dev-only-gateway-key-not-for-production-0000000000}
+
 services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env (copy .env.example)}
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env (copy .env.example)}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}
+      POSTGRES_DB: *postgres-db
+      POSTGRES_USER: *postgres-user
+      POSTGRES_PASSWORD: *postgres-password
     ports:
-      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+      # Local tools only (127.0.0.1); dotnet run uses this port in Development.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +25,51 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: src/FleetOps.Api/Dockerfile
+    environment:
+      # Development: migrations and seed run on startup (ADR-006).
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__FleetOps: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-fleetops};Username=${POSTGRES_USER:-fleetops};Password=${POSTGRES_PASSWORD:-dev-only-fleetops}"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-dev-only-change-me-not-for-production-0000000000000000}
+      Gateway__Key: *gateway-key
+    ports:
+      # All host interfaces, so a phone on the LAN can reach the backend.
+      - "${BACKEND_HOST_PORT:-5210}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # The runtime image has no curl/wget: send the request with bash's /dev/tcp.
+      test:
+        - CMD
+        - bash
+        - -c
+        - "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  simulator:
+    build:
+      context: ./simulator
+      dockerfile: FleetOps.Simulator/Dockerfile
+    environment:
+      API_BASE_URL: http://backend:8080
+      GATEWAY_KEY: *gateway-key
+      # Empty means "use the simulator's default".
+      SIM_INTERVAL_MS: ${SIM_INTERVAL_MS:-}
+      SIM_SEED: ${SIM_SEED:-}
+      SIM_SCENARIOS: ${SIM_SCENARIOS:-}
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

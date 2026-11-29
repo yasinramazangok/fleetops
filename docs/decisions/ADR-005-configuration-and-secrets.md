@@ -18,8 +18,14 @@ The system needs secrets: a JWT signing key, a database password and a gateway k
   - a `dev-only` key is used outside the `Development` environment.
 
   The same check applies to the gateway key. `ASPNETCORE_ENVIRONMENT` defaults to `Production` when unset, so a missing setting fails safe.
-- **Accepted dev-only exception:** `appsettings.Development.json` contains a development connection string (`localhost:5432`, password `dev-only-fleetops`, matching `.env.example`) so that `dotnet run` works without extra setup. Machine-specific overrides (e.g. a different host port) go to `dotnet user-secrets` or the `ConnectionStrings__FleetOps` environment variable; the backend container receives its own connection string from Compose (host `postgres`).
+- **Accepted dev-only exception:** `appsettings.Development.json` contains a development connection string (`localhost:15432`, the host port of the Compose PostgreSQL; password `dev-only-fleetops`, matching `.env.example`) so that `dotnet run` works without extra setup. Machine-specific overrides (e.g. a different host port) go to `dotnet user-secrets` or the `ConnectionStrings__FleetOps` environment variable; the backend container receives its own connection string from Compose (host `postgres`).
 - **Demo credentials** (seeded users such as `admin@fleetops.local`) are documented in the README. They are demo data, not secrets; passwords are stored hashed, and seeding runs only in `Development`.
+
+### Update 2026-11-29: `.env` is optional
+
+- `docker-compose.yml` carries the same development-only defaults as `.env.example` (`${VAR:-dev-only-…}`), so `docker compose up --build` runs right after cloning, without copying anything. A `.env` file only overrides values.
+- This adds no exposure: the same values were already committed in `.env.example` and `appsettings.Development.json`, and the fail-fast check still rejects every `dev-only` key outside `Development`. Compose sets `ASPNETCORE_ENVIRONMENT=Development` for the backend container, because it is the local demo.
+- The PostgreSQL host port defaults to `15432` (bound to `127.0.0.1`) to avoid clashing with a locally installed PostgreSQL; the development connection string uses the same port.
 
 ## Alternatives Considered
 

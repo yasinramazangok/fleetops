@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, type FieldErrors } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
-import { apiUrl } from '@/config';
+import { apiUrl, apiUrlSource } from '@/config';
 import { strings } from '@/strings';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
 
@@ -97,7 +97,7 @@ export default function SignInScreen() {
 
           {__DEV__ ? (
             <Text style={apiUrl ? styles.devHint : styles.devError}>
-              {apiUrl ? strings.common.backendLine(apiUrl) : strings.common.missingApiUrl}
+              {apiUrl && apiUrlSource ? strings.common.backendLine(apiUrl, apiUrlSource) : strings.common.missingApiUrl}
             </Text>
           ) : null}
         </ScrollView>

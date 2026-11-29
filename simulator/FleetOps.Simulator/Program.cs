@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 // Fly every seeded drone through its flight cycle (see Fleet), let ScenarioDirector decide what each tick
@@ -79,6 +80,13 @@ Console.CancelKeyPress += (_, e) =>
     e.Cancel = true; // let the loop finish instead of killing the process
     cts.Cancel();
 };
+
+// `docker stop` sends SIGTERM: stop the same way as on Ctrl+C.
+using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+{
+    context.Cancel = true;
+    cts.Cancel();
+});
 
 using var http = new HttpClient { BaseAddress = baseUri, Timeout = TimeSpan.FromSeconds(10) };
 using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(intervalMs));
