@@ -35,7 +35,14 @@ export function DroneMap({ markers, path = [] }: Props) {
 
   return (
     <View style={styles.clip}>
-      <MapView ref={mapRef} style={styles.map} initialRegion={region} toolbarEnabled={false}>
+      {/* The app is light-only; without this the map follows the system dark theme (both platforms). */}
+      <MapView
+        ref={mapRef}
+        style={styles.map}
+        initialRegion={region}
+        toolbarEnabled={false}
+        userInterfaceStyle="light"
+      >
         {path.length > 1 ? (
           <Polyline
             coordinates={path.map(({ latitude, longitude }) => ({ latitude, longitude }))}

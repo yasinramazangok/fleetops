@@ -52,7 +52,9 @@ export default function SignInScreen() {
       {/* Light icons on the brand block; the root layout's dark style returns when this screen unmounts. */}
       <StatusBar style="light" />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* bounces is iOS-only: no overscroll that would show the light background under the white status bar icons. */}
         <ScrollView
+          bounces={false}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
           keyboardShouldPersistTaps="handled"
         >

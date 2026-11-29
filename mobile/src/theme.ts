@@ -2,7 +2,7 @@
 // Swiss: a few type roles, one spacing grid, colour only where it carries meaning.
 // Material 3: type scale, shape scale, outlined surfaces, 48 dp touch targets.
 
-import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 
 export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
@@ -122,7 +122,14 @@ export const layout = {
 export const opacity = {
   /** Material 3 disabled content. */
   disabled: 0.38,
+  /** iOS pressed feedback; Android uses the ripple. */
+  pressed: 0.6,
 } as const;
+
+/** Pressed style for a Pressable on iOS, which ignores android_ripple. Always null on Android. */
+export function iosPressed(pressed: boolean): ViewStyle | null {
+  return Platform.OS === 'ios' && pressed ? { opacity: opacity.pressed } : null;
+}
 
 /** The one card surface: outlined, flat (Material 3 outlined card). */
 export const surface = {

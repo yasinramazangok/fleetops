@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { connectivityStatusView, formatTimeAgo, operationalStatusView } from '@/drones/presentation';
 import type { DroneState, DroneSummary } from '@/drones/types';
 import { strings } from '@/strings';
-import { colors, fontWeight, spacing, surface, typography } from '@/theme';
+import { colors, fontWeight, iosPressed, spacing, surface, typography } from '@/theme';
 
 import { Badge } from './Badge';
 import { BatteryBar } from './BatteryBar';
@@ -19,11 +19,11 @@ export function DroneCard({ drone, now, onPress }: Props) {
         onPress={onPress}
         accessibilityRole="button"
         android_ripple={{ color: colors.ripple }}
-        style={styles.card}
+        style={({ pressed }) => [styles.card, iosPressed(pressed)]}
       >
         <View style={styles.identity}>
           <Text style={styles.name}>{drone.name}</Text>
-          <Text style={styles.meta} numberOfLines={1}>
+          <Text style={styles.meta} numberOfLines={2}>
             {strings.drones.serialAndModel(drone.serialNumber, drone.model)}
           </Text>
         </View>
