@@ -94,6 +94,7 @@ Components never reference each other's code. They communicate only through the 
 - Token stored with `expo-secure-store`. On `401` → back to login.
 - Real-time: one SignalR connection after login; `withAutomaticReconnect`; fetch snapshot (`GET /api/drones`) on connect, on `onreconnected` and on app foreground; apply a state only if its `version` is greater than the stored one; show a "Connection lost — data may be outdated" banner when disconnected.
 - No hard-coded sample data presented as live data.
+- Tests: Jest + `jest-expo`, unit tests of pure logic only (no component, snapshot or E2E tests), in `__tests__/` folders next to the code — never under `src/app/` (expo-router would treat them as routes). Import `describe`/`it`/`expect`/`jest` from `@jest/globals` (TypeScript 6 does not load `@types/*` globals). Inject `now` or stub `Date.now`; mock native modules (`expo-secure-store`, `expo-constants`); no timers or network. Builders in `src/testing/fixtures.ts`. From `mobile/`: `npm test`, `npx tsc --noEmit`, `npx expo lint`. CI in `.github/workflows/mobile-ci.yml`.
 
 ## Workflow
 

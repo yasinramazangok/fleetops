@@ -7,6 +7,7 @@ import type { StatusTone } from '@/theme';
 import type {
   ConnectivityStatus,
   DroneState,
+  DroneSummary,
   FlightStatus,
   OperationalStatus,
   TrackPoint,
@@ -84,6 +85,17 @@ export function isAirborne(state: DroneState | null): boolean {
 
 export function hasConnectivityIssue(state: DroneState | null): boolean {
   return state !== null && state.connectivityStatus !== 'Online';
+}
+
+export type FleetCounters = { total: number; airborne: number; connectivityIssues: number };
+
+/** The drone list's summary counters: Toplam, Havada, Bağlantı sorunu. */
+export function fleetCounters(drones: readonly DroneSummary[]): FleetCounters {
+  return {
+    total: drones.length,
+    airborne: drones.filter((d) => isAirborne(d.state)).length,
+    connectivityIssues: drones.filter((d) => hasConnectivityIssue(d.state)).length,
+  };
 }
 
 export function batteryTone(batteryPct: number): StatusTone {
