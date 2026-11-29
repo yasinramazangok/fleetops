@@ -4,6 +4,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
+import { ConnectionBanner } from '@/components/ConnectionBanner';
+import { LiveStateProvider } from '@/realtime/LiveStateProvider';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
@@ -11,7 +13,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <AuthProvider>
-        <RootNavigator />
+        <LiveStateProvider>
+          <RootNavigator />
+        </LiveStateProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
@@ -32,21 +36,28 @@ function RootNavigator() {
   const signedIn = state.status === 'signedIn';
 
   return (
-    // Screens draw their own headers.
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="drones/[id]" />
-        <Stack.Screen name="flights/[id]" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="sign-in" />
-      </Stack.Protected>
-    </Stack>
+    <View style={styles.root}>
+      {/* Screens draw their own headers. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="drones/[id]" />
+          <Stack.Screen name="flights/[id]" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+      </Stack>
+      {signedIn ? <ConnectionBanner /> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
   loading: {
     flex: 1,
     alignItems: 'center',

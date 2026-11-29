@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,12 +12,14 @@ import { InfoGrid } from '@/components/InfoGrid';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ErrorState, InlineError, LoadingState, NotFoundState } from '@/components/ScreenStates';
 import { Card, Section } from '@/components/Section';
-import { fetchDrone, fetchDroneFlights } from '@/drones/api';
+import { fetchDrone, fetchDroneFlights, fetchFlightTrack } from '@/drones/api';
 import { formatAltitude, formatCoordinates, formatHeading, formatSpeed } from '@/drones/format';
 import { connectivityStatusView, formatTimeAgo, operationalStatusView } from '@/drones/presentation';
 import { combineIfSamePlace } from '@/drones/region';
-import type { DroneDetail, DroneState, FlightSummary } from '@/drones/types';
+import type { DroneDetail, DroneState, FlightSummary, TrackPoint } from '@/drones/types';
 import { useNow } from '@/drones/useNow';
+import { useLiveState } from '@/realtime/LiveStateProvider';
+import { appendTrackPoint, trackPointFromState } from '@/realtime/liveTrack';
 import { strings } from '@/strings';
 import { colors, fontSize, spacing } from '@/theme';
 
@@ -31,19 +33,49 @@ export default function DroneDetailScreen() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // The state shown comes from the live layer; REST responses only feed it through the version rule.
+  const { states, applyDroneState } = useLiveState();
+  const state = states[id] ?? null;
+  // The drone's currentFlightId when the flight list was last loaded.
+  const flightsLoadedFor = useRef<string | null>(null);
 
-  const apply = useCallback((result: LoadResult) => {
-    if (result.kind === 'ok') {
-      setData(result.data);
-      setNotFound(false);
-      setError(null);
-    } else if (result.kind === 'notFound') {
-      setData(null);
-      setNotFound(true);
-    } else {
-      setError(result.error);
-    }
-  }, []);
+  const apply = useCallback(
+    (result: LoadResult) => {
+      if (result.kind === 'ok') {
+        applyDroneState(result.data.drone.state);
+        flightsLoadedFor.current = result.data.drone.state?.currentFlightId ?? null;
+        setData(result.data);
+        setNotFound(false);
+        setError(null);
+      } else if (result.kind === 'notFound') {
+        setData(null);
+        setNotFound(true);
+      } else {
+        setError(result.error);
+      }
+    },
+    [applyDroneState],
+  );
+
+  // The flight list is not pushed: reload it when a flight opens or closes.
+  const currentFlightId = state?.currentFlightId ?? null;
+  const loaded = data !== null;
+  useEffect(() => {
+    if (!loaded || flightsLoadedFor.current === currentFlightId) return;
+    flightsLoadedFor.current = currentFlightId;
+    let cancelled = false;
+    fetchDroneFlights(id).then(
+      (flights) => {
+        if (!cancelled) setData((current) => (current ? { ...current, flights } : current));
+      },
+      (e: unknown) => {
+        if (!cancelled) setError(describeLoadError(e, strings.droneDetail.loadFailed));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [id, loaded, currentFlightId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,11 +87,15 @@ export default function DroneDetailScreen() {
     };
   }, [id, apply]);
 
+  const openFlight = useOpenFlightTrack(state);
+  const reloadOpenFlight = openFlight.reload;
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    apply(await loadDrone(id));
+    const [result] = await Promise.all([loadDrone(id), reloadOpenFlight()]);
+    apply(result);
     setRefreshing(false);
-  }, [id, apply]);
+  }, [id, apply, reloadOpenFlight]);
 
   const retry = useCallback(async () => {
     setError(null); // back to the loading state
@@ -88,11 +124,11 @@ export default function DroneDetailScreen() {
             />
           }
         >
-          <DroneHeader drone={data.drone} />
+          <DroneHeader drone={data.drone} state={state} />
           <View style={styles.body}>
-            {error ? <InlineError message={error} /> : null}
-            <CurrentState state={data.drone.state} />
-            <DroneLocation drone={data.drone} />
+            {error || openFlight.error ? <InlineError message={error ?? openFlight.error ?? ''} /> : null}
+            <CurrentState state={state} />
+            <DroneLocation drone={data.drone} state={state} path={openFlight.path} />
             <RecentFlights flights={data.flights} />
           </View>
         </ScrollView>
@@ -101,10 +137,10 @@ export default function DroneDetailScreen() {
   );
 }
 
-function DroneHeader({ drone }: { drone: DroneDetail }) {
+function DroneHeader({ drone, state }: { drone: DroneDetail; state: DroneState | null }) {
   return (
     <ScreenHeader title={drone.name} subtitle={strings.drones.serialAndModel(drone.serialNumber, drone.model)}>
-      {drone.state ? <StatusBadges state={drone.state} /> : null}
+      {state ? <StatusBadges state={state} /> : null}
     </ScreenHeader>
   );
 }
@@ -153,8 +189,14 @@ function StateDetails({ state }: { state: DroneState }) {
   );
 }
 
-function DroneLocation({ drone }: { drone: DroneDetail }) {
-  const { state } = drone;
+type LocationProps = {
+  drone: DroneDetail;
+  state: DroneState | null;
+  /** The open flight's track so far; null when no flight is open or it is not loaded yet. */
+  path: readonly TrackPoint[] | null;
+};
+
+function DroneLocation({ drone, state, path }: LocationProps) {
   const home: MapMarker = {
     key: 'home',
     title: strings.droneDetail.homePoint,
@@ -174,7 +216,7 @@ function DroneLocation({ drone }: { drone: DroneDetail }) {
 
   return (
     <Section title={strings.droneDetail.location}>
-      <DroneMap markers={markers} />
+      <DroneMap markers={markers} path={path ?? undefined} />
       {state ? null : <Text style={styles.caption}>{strings.drones.noData}</Text>}
     </Section>
   );
@@ -202,6 +244,7 @@ function RecentFlights({ flights }: { flights: FlightSummary[] }) {
                   // The API has no single-flight endpoint; pass what the list already knows.
                   params: {
                     id: flight.id,
+                    droneId: flight.droneId,
                     startedAt: flight.startedAt,
                     endedAt: flight.endedAt ?? '',
                     status: flight.status,
@@ -214,6 +257,65 @@ function RecentFlights({ flights }: { flights: FlightSummary[] }) {
       )}
     </Section>
   );
+}
+
+type OpenFlightTrack = { flightId: string; points: readonly TrackPoint[] };
+
+type TrackLoadResult = { ok: true; points: TrackPoint[] } | { ok: false; error: string };
+
+/**
+ * The track of the drone's open flight: fetched once per flight, then extended with the drone's live
+ * states. A new flight starts over; no open flight, no track.
+ */
+function useOpenFlightTrack(state: DroneState | null) {
+  const flightId = state?.currentFlightId ?? null;
+  const [loaded, setLoaded] = useState<OpenFlightTrack | null>(null);
+  const [failure, setFailure] = useState<{ flightId: string; error: string } | null>(null);
+
+  const applyTrack = useCallback((forFlight: string, result: TrackLoadResult) => {
+    if (result.ok) {
+      setLoaded({ flightId: forFlight, points: result.points });
+      setFailure(null);
+    } else {
+      setFailure({ flightId: forFlight, error: result.error });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (flightId === null) return;
+    let cancelled = false;
+    void loadFlightTrack(flightId).then((result) => {
+      if (!cancelled) applyTrack(flightId, result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [flightId, applyTrack]);
+
+  const reload = useCallback(async () => {
+    if (flightId !== null) applyTrack(flightId, await loadFlightTrack(flightId));
+  }, [flightId, applyTrack]);
+
+  // Results for an earlier flight are never shown.
+  const current = loaded !== null && loaded.flightId === flightId ? loaded : null;
+  if (current !== null && state !== null) {
+    const points = appendTrackPoint(current.points, trackPointFromState(state));
+    if (points !== current.points) setLoaded({ flightId: current.flightId, points });
+  }
+
+  return {
+    path: current?.points ?? null,
+    error: failure !== null && failure.flightId === flightId ? failure.error : null,
+    reload,
+  };
+}
+
+async function loadFlightTrack(flightId: string): Promise<TrackLoadResult> {
+  try {
+    return { ok: true, points: await fetchFlightTrack(flightId) };
+  } catch (e) {
+    return { ok: false, error: describeLoadError(e, strings.droneDetail.trackLoadFailed) };
+  }
 }
 
 async function loadDrone(id: string): Promise<LoadResult> {

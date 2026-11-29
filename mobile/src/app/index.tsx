@@ -1,59 +1,46 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { describeLoadError } from '@/api/loadError';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
 import { DroneCard } from '@/components/DroneCard';
 import { StatTile } from '@/components/StatTile';
-import { fetchDrones } from '@/drones/api';
 import { hasConnectivityIssue, isAirborne, roleLabel } from '@/drones/presentation';
 import type { DroneSummary } from '@/drones/types';
 import { useNow } from '@/drones/useNow';
+import { useLiveState } from '@/realtime/LiveStateProvider';
 import { strings } from '@/strings';
 import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
 
 export default function DroneListScreen() {
   const { state: auth, signOut } = useAuth();
-  const [drones, setDrones] = useState<DroneSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // The live layer loads the snapshot on sign-in and keeps the states current.
+  const { drones: snapshot, states, snapshotError: error, refreshSnapshot } = useLiveState();
   const [refreshing, setRefreshing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const now = useNow();
   const router = useRouter();
 
-  const apply = useCallback((result: LoadResult) => {
-    if (result.ok) {
-      setDrones(result.drones);
-      setError(null);
-    } else {
-      setError(result.error);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void loadDrones().then((result) => {
-      if (!cancelled) apply(result);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [apply]);
+  const drones = useMemo(
+    () => snapshot?.map((drone) => ({ ...drone, state: states[drone.id] ?? null })) ?? null,
+    [snapshot, states],
+  );
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    apply(await loadDrones());
+    await refreshSnapshot();
     setRefreshing(false);
-  }, [apply]);
+  }, [refreshSnapshot]);
 
   const retry = useCallback(async () => {
-    setError(null); // back to the loading state
-    apply(await loadDrones());
-  }, [apply]);
+    setRetrying(true); // back to the loading state
+    await refreshSnapshot();
+    setRetrying(false);
+  }, [refreshSnapshot]);
 
-  const loading = drones === null && error === null;
+  const loading = drones === null && (error === null || retrying);
 
   if (auth.status !== 'signedIn') {
     return null;
@@ -132,16 +119,6 @@ function ListHeader({ drones, error }: { drones: DroneSummary[]; error: string |
 
 function Separator() {
   return <View style={styles.separator} />;
-}
-
-type LoadResult = { ok: true; drones: DroneSummary[] } | { ok: false; error: string };
-
-async function loadDrones(): Promise<LoadResult> {
-  try {
-    return { ok: true, drones: await fetchDrones() };
-  } catch (e) {
-    return { ok: false, error: describeLoadError(e, strings.drones.loadFailed) };
-  }
 }
 
 const styles = StyleSheet.create({

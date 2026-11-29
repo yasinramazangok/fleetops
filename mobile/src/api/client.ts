@@ -31,8 +31,17 @@ export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
+}
+
+/** A request sent with the access token was rejected with `401`: sign the user out. */
+export function notifyUnauthorized(): void {
+  onUnauthorized?.();
 }
 
 type RequestOptions = {
@@ -84,7 +93,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (!response.ok) {
     if (response.status === 401 && sentToken) {
-      onUnauthorized?.();
+      notifyUnauthorized();
     }
     const problem = parseProblem(text);
     throw new ApiError(

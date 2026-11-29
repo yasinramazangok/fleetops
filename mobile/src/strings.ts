@@ -51,6 +51,7 @@ export const strings = {
     homePoint: 'Ev noktası',
     recentFlights: 'Son uçuşlar',
     noFlights: 'Henüz uçuş yok.',
+    trackLoadFailed: 'Aktif uçuşun rotası yüklenemedi.',
   },
   flightDetail: {
     title: 'Uçuş detayı',
@@ -86,7 +87,12 @@ export const strings = {
     minutes: (n: number) => `${n} dk`,
     hoursAndMinutes: (h: number, m: number) => (m === 0 ? `${h} sa` : `${h} sa ${m} dk`),
   },
+  realtime: {
+    connectionLost: 'Bağlantı koptu — veriler güncel olmayabilir.',
+    reconnecting: 'Yeniden bağlanıyor…',
+  },
   timeAgo: {
+    justNow: 'Az önce',
     seconds: (n: number) => `${n} sn önce`,
     minutes: (n: number) => `${n} dk önce`,
     hours: (n: number) => `${n} sa önce`,
