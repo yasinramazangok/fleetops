@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { strings } from '@/strings';
-import { colors, fontWeight, radius, size, spacing, typography } from '@/theme';
+import { colors, fontWeight, iosPressed, radius, size, spacing, typography } from '@/theme';
 
 import { Icon } from './Icon';
 
@@ -25,7 +25,7 @@ export function ScreenHeader({ title, subtitle, children }: Props) {
             {title}
           </Text>
           {subtitle ? (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={styles.subtitle} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}
@@ -52,7 +52,7 @@ function BackButton() {
         accessibilityRole="button"
         accessibilityLabel={strings.navigation.backAccessibility}
         android_ripple={{ color: colors.ripple }}
-        style={styles.back}
+        style={({ pressed }) => [styles.back, iosPressed(pressed)]}
       >
         <Icon name="arrow-left" size="lg" color={colors.accent} />
         <Text style={styles.backLabel}>{strings.navigation.back}</Text>

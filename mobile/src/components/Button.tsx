@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, fontWeight, opacity, radius, size, spacing, typography } from '@/theme';
+import { colors, fontWeight, iosPressed, opacity, radius, size, spacing, typography } from '@/theme';
 
 import { Icon, type IconName } from './Icon';
 
@@ -34,6 +34,8 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled = f
           styles.base,
           variantStyles[variant],
           pressed && isPrimary && styles.primaryPressed,
+          // Primary already darkens on both platforms; the others dim on iOS only.
+          !isPrimary && iosPressed(pressed),
           disabled && styles.disabled,
         ]}
       >

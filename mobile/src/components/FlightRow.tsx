@@ -4,7 +4,7 @@ import { formatDateTime, formatDuration } from '@/drones/format';
 import { flightDurationMs, flightStatusView } from '@/drones/presentation';
 import type { FlightSummary } from '@/drones/types';
 import { strings } from '@/strings';
-import { colors, fontWeight, spacing, surface, typography } from '@/theme';
+import { colors, fontWeight, iosPressed, spacing, surface, typography } from '@/theme';
 
 import { Badge } from './Badge';
 import { Icon } from './Icon';
@@ -25,7 +25,7 @@ export function FlightRow({ flight, now, onPress }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`${startedAt}, ${duration}, ${status.label}`}
         android_ripple={{ color: colors.ripple }}
-        style={styles.row}
+        style={({ pressed }) => [styles.row, iosPressed(pressed)]}
       >
         <Icon name="map-marker-path" />
         <View style={styles.text}>
