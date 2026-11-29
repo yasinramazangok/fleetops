@@ -55,7 +55,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const { method = 'GET', body, authenticated = true } = options;
 
   if (!apiUrl) {
-    throw new ApiError('config', 'EXPO_PUBLIC_API_URL is not set.');
+    throw new ApiError('config', 'Backend URL is not configured.');
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' };

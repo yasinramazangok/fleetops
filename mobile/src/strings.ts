@@ -5,9 +5,11 @@ export const strings = {
   common: {
     retry: 'Tekrar dene',
     unexpectedError: 'Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.',
-    missingApiUrl: 'EXPO_PUBLIC_API_URL tanımlı değil. mobile/.env.example dosyasını mobile/.env olarak kopyalayıp Expo’yu yeniden başlatın.',
+    missingApiUrl:
+      'Sunucu adresi Metro adresinden belirlenemedi. mobile/.env dosyasında EXPO_PUBLIC_API_URL tanımlayıp (bkz. mobile/.env.example) Expo’yu yeniden başlatın.',
     backendUnreachable: (url: string) => `Sunucuya ulaşılamıyor: ${url}`,
-    backendLine: (url: string) => `Sunucu: ${url}`,
+    backendLine: (url: string, source: 'env' | 'metro') =>
+      `Sunucu: ${url} (${source === 'env' ? 'EXPO_PUBLIC_API_URL' : 'Metro adresinden'})`,
   },
   signIn: {
     subtitle: 'İHA Filo Yönetimi',

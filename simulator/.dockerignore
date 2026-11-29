@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.vs/
+**/.vscode/
+**/.env
+**/*.user
+**/Dockerfile
+FleetOps.Simulator.Tests/
+global.json

@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/.vs/
+**/.vscode/
+**/.env
+**/*.user
+**/Dockerfile
+tests/
+global.json
