@@ -9,6 +9,7 @@ type Props = {
   tone?: StatusTone;
 };
 
+/** One summary counter of the drone list: a large number over its label, read out as "label: value". */
 export function StatTile({ label, value, tone = 'neutral' }: Props) {
   const valueColor = tone === 'neutral' ? colors.text : colors.status[tone].text;
 

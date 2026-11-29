@@ -26,6 +26,10 @@ type FlightParams = { startedAt: string | null; endedAt: string | null; status: 
 
 type LoadResult = { kind: 'ok'; track: TrackPoint[] } | { kind: 'notFound' } | { kind: 'error'; error: string };
 
+/**
+ * Flight detail: summary figures and the track on a map. An open flight's track grows with live states, and
+ * the track is reloaded once when the flight closes. `404` for an unknown flight or one of a drone the user may not see.
+ */
 export default function FlightDetailScreen() {
   const params = useLocalSearchParams<{
     id: string;
@@ -55,6 +59,7 @@ export default function FlightDetailScreen() {
     if (extended !== track) setTrack(extended);
   }
 
+  // Shows a load result; a failure keeps the track already on screen.
   const apply = useCallback((result: LoadResult) => {
     if (result.kind === 'ok') {
       setTrack(result.track);
@@ -79,12 +84,14 @@ export default function FlightDetailScreen() {
     };
   }, [id, closed, apply]);
 
+  // Pull to refresh: reloads the stored track.
   const refresh = useCallback(async () => {
     setRefreshing(true);
     apply(await loadTrack(id));
     setRefreshing(false);
   }, [id, apply]);
 
+  // Retry after a failed first load, showing the loading state again.
   const retry = useCallback(async () => {
     setError(null); // back to the loading state
     apply(await loadTrack(id));
@@ -126,6 +133,7 @@ export default function FlightDetailScreen() {
   );
 }
 
+// The flight status badge under the header title.
 function StatusBadge({ status }: { status: FlightStatus }) {
   const view = flightStatusView(status);
   return (
@@ -135,6 +143,7 @@ function StatusBadge({ status }: { status: FlightStatus }) {
   );
 }
 
+// Start, end, duration (running while open), point count, max altitude and battery range.
 function FlightSummarySection({ flight, summary }: { flight: FlightParams; summary: TrackSummary | null }) {
   const inProgress = flight.status === 'InProgress';
   const now = useNow(inProgress ? 1000 : 60_000);
@@ -189,6 +198,7 @@ function FlightSummarySection({ flight, summary }: { flight: FlightParams; summa
   );
 }
 
+// The track as a line with start and end markers, or a note for an empty track.
 function FlightTrack({ track, inProgress }: { track: readonly TrackPoint[]; inProgress: boolean }) {
   const first = track[0];
   const last = track[track.length - 1];
@@ -204,6 +214,7 @@ function FlightTrack({ track, inProgress }: { track: readonly TrackPoint[]; inPr
   );
 }
 
+// Start and end markers of a track, combined into one when they are in the same place.
 function trackMarkers(first: TrackPoint, last: TrackPoint, inProgress: boolean): MapMarker[] {
   const start: MapMarker = {
     key: 'start',
@@ -227,12 +238,14 @@ function trackMarkers(first: TrackPoint, last: TrackPoint, inProgress: boolean):
 
 const FLIGHT_STATUSES: readonly FlightStatus[] = ['InProgress', 'Completed'];
 
+// The route params as flight facts; anything missing or malformed becomes null.
 function parseFlightParams(params: { startedAt?: string; endedAt?: string; status?: string }): FlightParams {
   const validTime = (value: string | undefined) => (value && !Number.isNaN(Date.parse(value)) ? value : null);
   const status = FLIGHT_STATUSES.find((s) => s === params.status) ?? null;
   return { startedAt: validTime(params.startedAt), endedAt: validTime(params.endedAt), status };
 }
 
+// Fetches the track; `404` → notFound, anything else → a Turkish error message.
 async function loadTrack(id: string): Promise<LoadResult> {
   try {
     return { kind: 'ok', track: await fetchFlightTrack(id) };

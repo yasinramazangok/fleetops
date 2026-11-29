@@ -1,3 +1,4 @@
+// Session persistence in secure storage (mocked expo-secure-store) and token expiry.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import * as SecureStore from 'expo-secure-store';
 

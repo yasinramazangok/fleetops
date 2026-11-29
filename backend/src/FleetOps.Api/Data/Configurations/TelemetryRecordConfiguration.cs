@@ -4,8 +4,13 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace FleetOps.Api.Data.Configurations;
 
+/// <summary>Mapping of <c>telemetry_records</c>, the append-only raw history.</summary>
 public sealed class TelemetryRecordConfiguration : IEntityTypeConfiguration<TelemetryRecord>
 {
+    /// <summary>
+    /// Unique (drone, message id) makes ingestion idempotent (data-model.md rule 4); (drone, recorded_at) serves
+    /// track queries. Referenced drones and flights cannot be deleted.
+    /// </summary>
     public void Configure(EntityTypeBuilder<TelemetryRecord> builder)
     {
         builder.HasKey(t => t.Id);

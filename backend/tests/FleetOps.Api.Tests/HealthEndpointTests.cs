@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 namespace FleetOps.Api.Tests;
 
+/// <summary><c>GET /health</c> returns <c>200</c> with status ok; the Compose healthcheck depends on it.</summary>
 public sealed class HealthEndpointTests(FleetOpsApiFactory factory)
     : IClassFixture<FleetOpsApiFactory>
 {

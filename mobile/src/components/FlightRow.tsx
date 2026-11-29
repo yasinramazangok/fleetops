@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 
 type Props = { flight: FlightSummary; now: number; onPress: () => void };
 
+/** One flight in a drone's list: start time, duration (running for an open flight) and status. Opens the flight detail. */
 export function FlightRow({ flight, now, onPress }: Props) {
   const status = flightStatusView(flight.status);
   const durationMs = flightDurationMs(flight.startedAt, flight.endedAt, now);

@@ -6,10 +6,15 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FleetOps.Api.Features.Auth;
 
+/// <summary>Registers the Auth feature: options, token and login services, JWT bearer authentication.</summary>
 public static class AuthServiceCollectionExtensions
 {
     private static readonly TimeSpan ClockSkew = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// JWT bearer validation (ADR-008): issuer, audience, lifetime and HS256 signature are all checked; claim
+    /// names are kept as issued. The hub additionally reads the token from the query string.
+    /// </summary>
     public static IServiceCollection AddAuthFeature(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));

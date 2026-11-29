@@ -8,6 +8,7 @@ import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { LiveStateProvider } from '@/realtime/LiveStateProvider';
 import { colors } from '@/theme';
 
+/** App root: safe areas, then auth, then the live state layer around the navigator. */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
@@ -21,6 +22,7 @@ export default function RootLayout() {
   );
 }
 
+// Protected routes: signed in → list and details, signed out → sign-in. The connection banner shows only when signed in.
 function RootNavigator() {
   const { state } = useAuth();
 

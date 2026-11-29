@@ -11,6 +11,10 @@ using Microsoft.Extensions.Options;
 
 namespace FleetOps.Api.Tests;
 
+/// <summary>
+/// The staleness rule: Online → Stale → Offline by threshold, back to Online through new telemetry, drones without
+/// state ignored, and a repeated round changing nothing.
+/// </summary>
 [Collection(DatabaseCollection.Name)]
 [Trait("Category", "Database")]
 public sealed class ConnectivityServiceTests(PostgresApiFixture fixture)

@@ -15,6 +15,10 @@ public static class StartupConfigurationValidator
     private const int MinimumSecretBytes = 32; // 256 bits, the HS256 minimum; applied to the gateway key too
     private const string DevOnlyPrefix = "dev-only";
 
+    /// <summary>
+    /// Throws if the connection string is missing, the JWT signing key or gateway key is missing, too short or a
+    /// dev-only key outside Development, or the connectivity thresholds are inconsistent.
+    /// </summary>
     public static void ValidateStartupConfiguration(this WebApplication app)
     {
         if (string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("FleetOps")))
@@ -31,6 +35,7 @@ public static class StartupConfigurationValidator
         ValidateConnectivity(app.Services.GetRequiredService<IOptions<ConnectivityOptions>>().Value);
     }
 
+    /// <summary>The check interval must be positive and 0 &lt; Stale threshold &lt; Offline threshold (data-model.md, Connectivity).</summary>
     private static void ValidateConnectivity(ConnectivityOptions options)
     {
         const string section = ConnectivityOptions.SectionName;
@@ -49,6 +54,7 @@ public static class StartupConfigurationValidator
         }
     }
 
+    /// <summary>A secret must be set, at least 32 bytes, and not a <c>dev-only</c> value outside Development (ADR-005).</summary>
     private static void ValidateSecret(string settingName, string value, IHostEnvironment environment)
     {
         if (string.IsNullOrWhiteSpace(value))

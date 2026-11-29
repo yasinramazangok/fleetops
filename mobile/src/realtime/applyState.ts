@@ -6,6 +6,7 @@ import type { DroneState, DroneSummary } from '@/drones/types';
 /** Latest known state per drone id. */
 export type HeldStates = Readonly<Record<string, DroneState>>;
 
+/** Keeps `incoming` only if its version is newer than the held one; otherwise returns `held` unchanged (same reference). */
 export function applyState(held: HeldStates, incoming: DroneState): HeldStates {
   const current = held[incoming.droneId];
   if (current !== undefined && incoming.version <= current.version) {

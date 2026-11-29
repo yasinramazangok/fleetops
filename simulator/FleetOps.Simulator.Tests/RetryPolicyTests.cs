@@ -1,5 +1,6 @@
 using System.Net;
 
+/// <summary>Retry rules: network errors, timeouts and 5xx retried three times with backoff; 4xx and success never.</summary>
 public sealed class RetryPolicyTests
 {
     public static TheoryData<HttpStatusCode?> Transient => new()

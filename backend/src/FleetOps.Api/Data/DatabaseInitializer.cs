@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FleetOps.Api.Data;
 
+/// <summary>Development-only migration and seed at startup.</summary>
 public static class DatabaseInitializer
 {
     public const string MigrateOnStartupKey = "Database:MigrateOnStartup";

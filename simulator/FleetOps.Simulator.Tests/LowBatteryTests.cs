@@ -1,3 +1,4 @@
+/// <summary>The low-battery scenario: a worn battery returns early once per flight, lands and recharges; a normal one never does.</summary>
 public sealed class LowBatteryTests
 {
     private static readonly DateTimeOffset Start = new(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);

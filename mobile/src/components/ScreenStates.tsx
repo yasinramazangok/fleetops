@@ -26,6 +26,7 @@ export function StateMessage({ icon, message, action }: StateMessageProps) {
   );
 }
 
+/** A centred loading indicator in the accent colour. */
 export function Spinner() {
   return (
     <View style={styles.centered}>
@@ -36,6 +37,7 @@ export function Spinner() {
 
 // The states below belong to a pushed screen and sit under its back header.
 
+/** A pushed screen still loading: back header and spinner. */
 export function LoadingState() {
   return (
     <>
@@ -45,6 +47,7 @@ export function LoadingState() {
   );
 }
 
+/** A pushed screen whose load failed with no data to show: the message and a retry button. */
 export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <>
@@ -58,6 +61,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
   );
 }
 
+/** A `404` (unknown or not permitted, indistinguishable by design) with a back button. */
 export function NotFoundState({ message }: { message: string }) {
   const goBack = useGoBack();
 

@@ -6,6 +6,7 @@ export type FieldErrors = Record<string, string[]>;
 
 type ApiErrorKind = 'config' | 'network' | 'http';
 
+/** A failed API call: no backend URL configured (`config`), no response (`network`), or a non-2xx response (`http`). */
 export class ApiError extends Error {
   constructor(
     readonly kind: ApiErrorKind,
@@ -27,14 +28,17 @@ type ProblemDetails = {
 let accessToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
 
+/** Sets the in-memory token sent with authenticated requests; null on sign-out. */
 export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
+/** The current access token, e.g. for the SignalR connection; null when signed out. */
 export function getAccessToken(): string | null {
   return accessToken;
 }
 
+/** Registers what a `401` on an authenticated request does (AuthProvider: sign out, back to login). */
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   onUnauthorized = handler;
 }
@@ -51,6 +55,10 @@ type RequestOptions = {
   authenticated?: boolean;
 };
 
+/**
+ * Calls the backend and returns the parsed JSON body. Times out after 10 s; throws an {@link ApiError} with the
+ * ProblemDetails title and field errors on failure, and signs the user out on a `401` to a request that sent the token.
+ */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, authenticated = true } = options;
 
@@ -107,6 +115,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+// The ProblemDetails body of an error response, or null if it is empty or not JSON.
 function parseProblem(text: string): ProblemDetails | null {
   if (!text) {
     return null;

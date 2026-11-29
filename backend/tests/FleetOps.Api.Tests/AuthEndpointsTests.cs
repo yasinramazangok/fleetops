@@ -14,6 +14,10 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FleetOps.Api.Tests;
 
+/// <summary>
+/// Login (case-insensitive email, the same 401 for unknown email and wrong password) and <c>/api/auth/me</c>
+/// (no token, foreign signing key, role claim) against a real PostgreSQL.
+/// </summary>
 [Collection(DatabaseCollection.Name)]
 [Trait("Category", "Database")]
 public sealed class AuthEndpointsTests(PostgresApiFixture fixture)

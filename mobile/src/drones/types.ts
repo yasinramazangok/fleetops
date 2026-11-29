@@ -6,6 +6,7 @@ export type ConnectivityStatus = 'Online' | 'Stale' | 'Offline';
 
 export type DroneState = {
   droneId: string;
+  /** Increases with every state change; a state is applied only if its version is higher (applyState). */
   version: number;
   operationalStatus: OperationalStatus;
   connectivityStatus: ConnectivityStatus;
@@ -15,7 +16,9 @@ export type DroneState = {
   speedMps: number;
   headingDeg: number;
   batteryPct: number;
+  /** UTC ISO timestamp: device time of the latest applied telemetry. */
   lastTelemetryAt: string;
+  /** UTC ISO timestamp: when the server received it; "last seen" and staleness use this one. */
   lastReceivedAt: string;
   currentFlightId: string | null;
 };

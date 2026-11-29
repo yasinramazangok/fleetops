@@ -2,6 +2,7 @@ using FleetOps.Api.Features.Telemetry;
 
 namespace FleetOps.Api.Tests;
 
+/// <summary>Unit tests of <c>TelemetryMessage.Validate</c> (data-model.md rule 2), no host or database.</summary>
 public sealed class TelemetryMessageValidationTests
 {
     private static readonly DateTimeOffset FixedNow = new(2026, 11, 27, 10, 0, 0, TimeSpan.Zero);

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FleetOps.Api.Features.Auth;
 
+/// <summary>Checks credentials and issues tokens; reads users for <c>/api/auth/me</c>.</summary>
 public sealed class LoginService(AppDbContext db, TokenService tokenService, ILogger<LoginService> logger)
 {
     private static readonly PasswordHasher<User> Hasher = new();
@@ -19,6 +20,10 @@ public sealed class LoginService(AppDbContext db, TokenService tokenService, ILo
     };
     private static readonly string DummyPasswordHash = Hasher.HashPassword(DummyUser, Guid.NewGuid().ToString());
 
+    /// <summary>
+    /// Verifies the password against the stored hash (rehashing it if the hasher asks to) and issues a token.
+    /// Unknown email and wrong password take the same time and give the same result, so emails cannot be probed.
+    /// </summary>
     /// <returns>The login response, or <c>null</c> if the credentials are invalid (unknown email or wrong password).</returns>
     public async Task<LoginResponse?> LoginAsync(string email, string password, CancellationToken cancellationToken)
     {
@@ -51,6 +56,7 @@ public sealed class LoginService(AppDbContext db, TokenService tokenService, ILo
         return new LoginResponse(token.AccessToken, token.ExpiresAt, UserResponse.From(user));
     }
 
+    /// <summary>The user with this id, or <c>null</c> if it no longer exists.</summary>
     public Task<UserResponse?> GetUserAsync(Guid userId, CancellationToken cancellationToken) =>
         db.Users
             .AsNoTracking()

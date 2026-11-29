@@ -232,6 +232,7 @@ static async Task SendWithRetryAsync(HttpClient http, string gatewayKey, Outgoin
     }
 }
 
+// A top-level string property of a JSON response body, for the log line; null if absent or not JSON.
 static string? ReadStringProperty(string json, string name)
 {
     try
@@ -249,4 +250,5 @@ static string? ReadStringProperty(string json, string name)
     }
 }
 
+// UTC wall-clock time for the start of each output line.
 static string Now() => DateTimeOffset.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);

@@ -19,6 +19,7 @@ public sealed record FlightSummaryResponse(
     DateTimeOffset? EndedAt,
     FlightStatus Status)
 {
+    /// <summary>Maps a flight entity; <c>EndedAt</c> is null while the flight is in progress.</summary>
     public static FlightSummaryResponse From(Flight flight) => new(
         flight.Id,
         flight.DroneId,

@@ -1,3 +1,4 @@
+// Extending an open flight's track with live states: only newer points are appended.
 import { describe, expect, it } from '@jest/globals';
 
 import { makePoint, makeState } from '@/testing/fixtures';

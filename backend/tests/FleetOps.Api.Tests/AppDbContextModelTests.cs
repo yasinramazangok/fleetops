@@ -5,6 +5,7 @@ using Xunit.Abstractions;
 
 namespace FleetOps.Api.Tests;
 
+/// <summary>The EF model builds and produces the expected tables and indexes, without a database.</summary>
 public sealed class AppDbContextModelTests(FleetOpsApiFactory factory, ITestOutputHelper output)
     : IClassFixture<FleetOpsApiFactory>
 {

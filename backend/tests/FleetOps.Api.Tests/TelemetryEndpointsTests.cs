@@ -11,6 +11,10 @@ using Microsoft.Extensions.Options;
 
 namespace FleetOps.Api.Tests;
 
+/// <summary>
+/// The ingestion rules end to end: gateway key, validation, unknown drone, duplicate, out-of-order, state version
+/// and flight open/close.
+/// </summary>
 [Collection(DatabaseCollection.Name)]
 [Trait("Category", "Database")]
 public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)

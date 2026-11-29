@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 
 type Props = { drone: DroneSummary; now: number; onPress: () => void };
 
+/** One drone in the list: name, serial and model, then its state, or "no data" before the first telemetry. Opens the detail. */
 export function DroneCard({ drone, now, onPress }: Props) {
   return (
     // The wrapper clips the Android ripple to the rounded shape.
@@ -38,6 +39,7 @@ export function DroneCard({ drone, now, onPress }: Props) {
   );
 }
 
+// Status badges, battery, altitude and speed while airborne, and last seen.
 function StateDetails({ state, now }: { state: DroneState; now: number }) {
   const operational = operationalStatusView(state.operationalStatus);
   const connectivity = connectivityStatusView(state.connectivityStatus);

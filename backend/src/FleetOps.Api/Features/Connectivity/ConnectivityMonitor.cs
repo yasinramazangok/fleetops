@@ -9,6 +9,7 @@ public sealed class ConnectivityMonitor(
     IOptions<ConnectivityOptions> options,
     ILogger<ConnectivityMonitor> logger) : BackgroundService
 {
+    /// <summary>One check per tick, each in its own DI scope (fresh DbContext); a failed round is logged and skipped.</summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(options.Value.CheckIntervalSeconds), timeProvider);

@@ -10,6 +10,7 @@ namespace FleetOps.Api.Features.Drones;
 /// </summary>
 public sealed class DroneAccess(AppDbContext db)
 {
+    /// <summary>The drones this user may see, as a query for callers to compose; an unknown role sees nothing.</summary>
     public IQueryable<Drone> VisibleDrones(CurrentUser user) => user.Role switch
     {
         UserRole.Admin => db.Drones,

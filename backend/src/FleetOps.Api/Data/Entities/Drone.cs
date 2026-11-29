@@ -1,5 +1,6 @@
 namespace FleetOps.Api.Data.Entities;
 
+/// <summary>A registered drone (identity only); its live data is in <see cref="State"/>, null until the first telemetry.</summary>
 public class Drone
 {
     public Guid Id { get; set; }

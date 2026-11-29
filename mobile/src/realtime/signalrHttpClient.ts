@@ -7,6 +7,7 @@ import { notifyUnauthorized } from '@/api/client';
  * Needed because the connection wraps a failed negotiate in an error that no longer carries the status code.
  */
 export class SignOutOnUnauthorizedHttpClient extends DefaultHttpClient {
+  /** Sends as usual; a `401` signs the user out before the error is rethrown. */
   override async send(request: HttpRequest): Promise<HttpResponse> {
     try {
       return await super.send(request);

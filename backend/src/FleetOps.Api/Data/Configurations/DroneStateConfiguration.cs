@@ -4,8 +4,13 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace FleetOps.Api.Data.Configurations;
 
+/// <summary>Mapping of <c>drone_states</c>, one row per drone holding its last known state.</summary>
 public sealed class DroneStateConfiguration : IEntityTypeConfiguration<DroneState>
 {
+    /// <summary>
+    /// Keyed by drone id (one state per drone); <c>version</c> is the EF concurrency token, so two concurrent
+    /// updates of the same state cannot both win. Enums are stored as text.
+    /// </summary>
     public void Configure(EntityTypeBuilder<DroneState> builder)
     {
         builder.HasKey(s => s.DroneId);

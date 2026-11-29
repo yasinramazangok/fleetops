@@ -1,3 +1,4 @@
+// Map geometry: distances, merging markers in the same place, and fitting the map region.
 import { describe, expect, it } from '@jest/globals';
 
 import { combineIfSamePlace, distanceMeters, regionFor } from '../region';

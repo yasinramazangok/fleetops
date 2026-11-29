@@ -1,3 +1,5 @@
+// Composition root: registers the feature modules, validates configuration (fail fast), migrates and seeds in
+// Development only, then maps the endpoints and the SignalR hub.
 using System.Text.Json.Serialization;
 using FleetOps.Api.Common;
 using FleetOps.Api.Data;
@@ -48,4 +50,5 @@ app.MapFleetHub();
 
 await app.RunAsync();
 
+/// <summary>Public entry-point type so the integration tests can host the API with <c>WebApplicationFactory&lt;Program&gt;</c>.</summary>
 public partial class Program;

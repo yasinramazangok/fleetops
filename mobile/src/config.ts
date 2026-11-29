@@ -5,6 +5,7 @@ const BACKEND_PORT = 5210;
 
 export type ApiUrlSource = 'env' | 'metro';
 
+// The trimmed env URL without trailing slashes; null if unset or blank.
 function normalizeEnvApiUrl(envApiUrl: string | undefined): string | null {
   const value = envApiUrl?.trim();
   return value ? value.replace(/\/+$/, '') : null;

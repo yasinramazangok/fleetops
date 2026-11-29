@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace FleetOps.Api.Tests;
 
+/// <summary>Fail-fast startup checks (ADR-005): dev-only keys outside Development, short or missing keys, bad thresholds, and migrate-on-startup outside Development.</summary>
 public sealed class StartupConfigurationTests
 {
     private const string DevOnlyKey = "dev-only-change-me-not-for-production-0000000000000000";

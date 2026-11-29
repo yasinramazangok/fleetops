@@ -1,5 +1,6 @@
 namespace FleetOps.Api.Features.Auth;
 
+/// <summary>JWT settings from the <c>Jwt</c> configuration section (ADR-005, ADR-008).</summary>
 public sealed class JwtOptions
 {
     public const string SectionName = "Jwt";

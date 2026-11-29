@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace FleetOps.Api.Features.Connectivity;
 
+/// <summary>One committed connectivity change of a drone, with the state version it produced.</summary>
 public sealed record ConnectivityTransition(Guid DroneId, ConnectivityStatus From, ConnectivityStatus To, long Version);
 
 /// <summary>

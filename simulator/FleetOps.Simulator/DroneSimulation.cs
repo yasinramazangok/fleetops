@@ -57,6 +57,7 @@ internal sealed class DroneSimulation
     private double _batteryPct;
     private double _circleDistanceM;
 
+    /// <summary>A drone Idle at its home point with a full charge (up to the battery's limit), clock starting at <paramref name="startedAt"/>.</summary>
     /// <param name="initialIdleDelay">Extra time added to the first Idle phase, so several drones can start out of step.</param>
     public DroneSimulation(
         string serialNumber,
@@ -85,6 +86,7 @@ internal sealed class DroneSimulation
     /// <summary>True if the last <see cref="Next"/> call turned the drone back home because of low battery.</summary>
     public bool StartedLowBatteryReturn { get; private set; }
 
+    /// <summary>Advances the flight model to <paramref name="now"/> and returns the reading for that moment, with a new messageId.</summary>
     public TelemetryMessage Next(DateTimeOffset now)
     {
         var elapsedSeconds = Math.Max(0, (now - _lastTick).TotalSeconds);
@@ -176,9 +178,11 @@ internal sealed class DroneSimulation
         _ => throw new InvalidOperationException($"Unknown phase {Phase}."),
     };
 
+    /// <summary>Flight time left until the battery reaches <see cref="LowBatteryReturnPct"/> at this drone's drain rate.</summary>
     private double SecondsUntilLowBattery() =>
         Math.Max(0, (_batteryPct - LowBatteryReturnPct) / (DrainPctPerSecond * _battery.DrainMultiplier));
 
+    /// <summary>Switches to the next phase and resets the per-phase counters.</summary>
     private void Enter(FlightPhase phase)
     {
         Phase = phase;
@@ -205,6 +209,7 @@ internal sealed class DroneSimulation
         _headingDeg = NormalizeHeading(angle * 180 / Math.PI);
     }
 
+    /// <summary>Straight line back to home at cruise speed, heading towards home; never overshoots.</summary>
     private void FlyTowardsHome(double seconds)
     {
         var distance = DistanceToHomeM();
@@ -221,6 +226,7 @@ internal sealed class DroneSimulation
         _northM *= fraction;
     }
 
+    /// <summary>Charges while Idle, drains in every other phase (faster with a worn battery); clamped to 0..ChargeLimitPct.</summary>
     private void UpdateBattery(double seconds)
     {
         var change = Phase == FlightPhase.Idle
@@ -229,6 +235,7 @@ internal sealed class DroneSimulation
         _batteryPct = Math.Clamp(_batteryPct + change, 0, _battery.ChargeLimitPct);
     }
 
+    /// <summary>Reported speed: vertical speed while climbing or descending, cruise speed in the air, 0 when Idle.</summary>
     private double CurrentSpeedMps() => Phase switch
     {
         FlightPhase.TakingOff or FlightPhase.Landing => VerticalSpeedMps,
@@ -236,6 +243,7 @@ internal sealed class DroneSimulation
         _ => 0,
     };
 
+    /// <summary>Horizontal distance from the home point, in metres.</summary>
     private double DistanceToHomeM() => Math.Sqrt(_eastM * _eastM + _northM * _northM);
 
     // Maps any angle to [0, 360).

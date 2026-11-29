@@ -15,6 +15,7 @@ internal static class RetryPolicy
         TimeSpan.FromSeconds(2),
     ];
 
+    /// <summary>Backoff of 0.5 s, 1 s, 2 s for a network error, timeout or 5xx; no retry for 4xx or after the third retry.</summary>
     /// <param name="retriesSoFar">How many retries of this message have already been made.</param>
     /// <param name="status">The response status, or null for a network error or timeout.</param>
     /// <returns>How long to wait before the next retry, or null to stop.</returns>

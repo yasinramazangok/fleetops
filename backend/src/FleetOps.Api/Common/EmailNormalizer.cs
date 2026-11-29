@@ -6,5 +6,6 @@ namespace FleetOps.Api.Common;
 /// </summary>
 public static class EmailNormalizer
 {
+    /// <summary>Trims and lower-cases an email (invariant culture); used on seed, login and lookup alike.</summary>
     public static string Normalize(string email) => email.Trim().ToLowerInvariant();
 }
