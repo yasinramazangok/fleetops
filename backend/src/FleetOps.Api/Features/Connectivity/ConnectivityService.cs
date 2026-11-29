@@ -1,4 +1,5 @@
 using FleetOps.Api.Data;
+using FleetOps.Api.Features.Drones;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -14,6 +15,7 @@ public sealed class ConnectivityService(
     AppDbContext db,
     TimeProvider timeProvider,
     IOptions<ConnectivityOptions> options,
+    IDroneStateNotifier notifier,
     ILogger<ConnectivityService> logger)
 {
     private readonly ConnectivityOptions _options = options.Value;
@@ -44,6 +46,7 @@ public sealed class ConnectivityService(
             .ToListAsync(cancellationToken);
 
         var transitions = new List<ConnectivityTransition>();
+        var committedStates = new List<DroneStateResponse>();
 
         foreach (var state in candidates)
         {
@@ -73,10 +76,29 @@ public sealed class ConnectivityService(
             logger.LogInformation(
                 "Drone {DroneId} connectivity {From} -> {To} (version {Version}).", state.DroneId, from, to, state.Version);
             transitions.Add(new ConnectivityTransition(state.DroneId, from, to, state.Version));
+            committedStates.Add(DroneStateResponse.From(state));
         }
 
-        // Broadcast point (SignalR step): send each committed transition to clients permitted to see the drone.
+        // Only committed transitions are pushed, to the clients permitted to see the drone.
+        foreach (var committed in committedStates)
+        {
+            await NotifyAsync(committed);
+        }
 
         return transitions;
+    }
+
+    /// <summary>The transition is already committed: a failed push is logged and never fails the round.</summary>
+    private async Task NotifyAsync(DroneStateResponse state)
+    {
+        try
+        {
+            await notifier.DroneStateChangedAsync(state);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex, "Failed to push state version {Version} of drone {DroneId}.", state.Version, state.DroneId);
+        }
     }
 }

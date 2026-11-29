@@ -103,8 +103,9 @@ Client → server: **none.** Clients cannot join groups.
 
 ### Groups (server-managed)
 
-- In `OnConnectedAsync`, the server reads the user from the token and adds the connection to `drone:{id}` for every visible drone; admins also join `admins`.
+- In `OnConnectedAsync`, the server reads the user from the token: an operator's connection joins `drone:{id}` for every visible drone; an admin's connection joins only `admins` (every broadcast targets `admins`, and SignalR does not de-duplicate across groups, so joining both would deliver each event twice).
 - Broadcast of a drone's state goes to `drone:{id}` (operators assigned to it) and `admins`.
+- After joining its groups, the connection receives a `DroneStateChanged` with the current state of every visible drone that has one, so a change committed while the connection was being set up is not missed (duplicates with the snapshot are discarded by the version check).
 
 ### Reconnection and state synchronization
 

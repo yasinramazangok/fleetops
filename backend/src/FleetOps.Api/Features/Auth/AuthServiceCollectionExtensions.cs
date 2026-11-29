@@ -1,3 +1,4 @@
+using FleetOps.Api.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -38,9 +39,28 @@ public static class AuthServiceCollectionExtensions
                     NameClaimType = AuthClaims.Subject,
                     RoleClaimType = AuthClaims.Role,
                 };
+                bearer.Events = new JwtBearerEvents { OnMessageReceived = ReadHubAccessToken };
             });
 
         services.AddAuthorization();
         return services;
+    }
+
+    /// <summary>
+    /// WebSocket clients cannot send headers, so the hub accepts the token from the <c>access_token</c>
+    /// query string (ADR-007). Only on the hub path; every other endpoint requires the Authorization header.
+    /// </summary>
+    private static Task ReadHubAccessToken(MessageReceivedContext context)
+    {
+        if (context.Request.Path.StartsWithSegments(FleetHub.Path))
+        {
+            var token = context.Request.Query["access_token"].ToString();
+            if (!string.IsNullOrEmpty(token))
+            {
+                context.Token = token;
+            }
+        }
+
+        return Task.CompletedTask;
     }
 }

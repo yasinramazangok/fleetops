@@ -5,8 +5,10 @@ using FleetOps.Api.Common;
 using FleetOps.Api.Data;
 using FleetOps.Api.Data.Entities;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -108,12 +110,37 @@ public sealed class PostgresApiFixture : IAsyncLifetime
     public async Task<HttpClient> CreateAuthenticatedClientAsync(TestUser user)
     {
         var client = Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(user));
+        return client;
+    }
+
+    /// <summary>Logs in as <paramref name="user"/> and returns the access token.</summary>
+    public async Task<string> LoginAsync(TestUser user)
+    {
+        using var client = Factory.CreateClient();
         var response = await client.PostAsJsonAsync("/api/auth/login", new { email = user.Email, password = Password });
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", body.GetProperty("accessToken").GetString());
-        return client;
+        return body.GetProperty("accessToken").GetString()!;
+    }
+
+    /// <summary>
+    /// A (not yet started) hub connection to the test server. The token goes in the <c>access_token</c> query
+    /// string, as browser and React Native clients send it. Long polling, because the test server's HTTP handler
+    /// does not carry WebSockets.
+    /// </summary>
+    public HubConnection CreateHubConnection(string? accessToken)
+    {
+        var url = new Uri(Factory.Server.BaseAddress, "hubs/fleet");
+        if (accessToken is not null)
+        {
+            url = new Uri($"{url}?access_token={Uri.EscapeDataString(accessToken)}");
+        }
+
+        return new HubConnectionBuilder()
+            .WithUrl(url, HttpTransportType.LongPolling, options =>
+                options.HttpMessageHandlerFactory = _ => Factory.Server.CreateHandler())
+            .Build();
     }
 
     private static User ToEntity(TestUser testUser)

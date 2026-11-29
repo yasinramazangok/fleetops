@@ -6,9 +6,14 @@ using FleetOps.Api.Features.Connectivity;
 using FleetOps.Api.Features.Drones;
 using FleetOps.Api.Features.Flights;
 using FleetOps.Api.Features.Telemetry;
+using FleetOps.Api.Realtime;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// "Request starting …" logs the query string, which carries the JWT on /hubs/fleet (ADR-007).
+// A filter added in code takes precedence over configuration, so it cannot be re-enabled by config.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -23,6 +28,7 @@ builder.Services.AddTelemetryFeature(builder.Configuration);
 builder.Services.AddDronesFeature();
 builder.Services.AddFlightsFeature();
 builder.Services.AddConnectivityFeature(builder.Configuration);
+builder.Services.AddRealtimeFeature();
 
 var app = builder.Build();
 
@@ -38,6 +44,7 @@ app.MapAuthEndpoints();
 app.MapTelemetryEndpoints();
 app.MapDroneEndpoints();
 app.MapFlightEndpoints();
+app.MapFleetHub();
 
 await app.RunAsync();
 
