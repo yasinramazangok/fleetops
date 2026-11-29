@@ -12,16 +12,21 @@ Employees of an operations team use the mobile app; each must see only the vehic
 **Users**
 - No self-signup: this is an internal operations tool; accounts are created by administrators (or come from corporate SSO in a real deployment). Demo users are seeded in `Development` (1 Admin, 2 Operators).
 - Passwords are hashed with ASP.NET Core `PasswordHasher`.
-- `POST /api/auth/login` issues a JWT (HS256) with user id and role claims; lifetime 8 hours (one shift). No refresh tokens.
+- `POST /api/auth/login` issues a JWT (HS256) with the claims `sub` (user id), `email`, `role` and `jti`; issuer `fleetops`, audience `fleetops-mobile`, validated with 30 s clock skew; lifetime 8 hours (one shift). No refresh tokens. Emails are stored trimmed and lower-cased, so login is case-insensitive; an unknown email and a wrong password give the same `401`.
 
 **Authorization model (assumption)**
 - `Admin`: sees all drones; may assign and unassign drones (Should).
 - `Operator`: sees only drones assigned to them via `drone_assignments`.
-- One access rule in the backend (e.g. a `DroneAccess` service exposing the set of visible drone ids for a user) is used by every REST query and by the SignalR hub when building groups. Queries filter by this set in the database, not after loading.
+- One access rule in the backend (`DroneAccess.VisibleDrones(user)`, which returns a composable query of the drones the user may see) is used by every REST query and by the SignalR hub when building groups. Queries filter by it in the database, not after loading.
 - Not-permitted resources return `404` to avoid disclosing existence.
 
 **Machines**
 - Gateways authenticate with a gateway key header on the ingestion endpoint only. Gateway credentials cannot call user endpoints, and user tokens cannot submit telemetry.
+
+### Update 2026-11-29: admin assignment actions not built
+
+- The Should items were not built: there are no assign/unassign endpoints, and no `AccessChanged` event (see `api-contract.md`). Admin management actions are out of scope for this delivery (decided 2026-11-28).
+- Assignments come from the Development seed (operator1 → UAV-01, UAV-02, UAV-05; operator2 → UAV-03, UAV-04). The access model itself is unchanged: Admin sees all drones, Operator only assigned ones.
 
 ## Alternatives Considered
 

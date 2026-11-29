@@ -15,13 +15,14 @@ Use a single ASP.NET Core project (`FleetOps.Api`) organized by feature, plus a 
 backend/
   src/FleetOps.Api/
     Features/
-      Auth/        login endpoint, token service
-      Drones/      drone endpoints, drone query service
-      Telemetry/   ingestion endpoint, TelemetryIngestionService
-      Flights/     flight history endpoints
-    Realtime/      SignalR hub
-    Data/          DbContext, entities, migrations, seed
-    Common/        access rule, error handling, configuration checks
+      Auth/          login and /me endpoints, login and token services
+      Drones/        drone endpoints, drone query service, DroneAccess (the access rule)
+      Telemetry/     ingestion endpoint, TelemetryMessage (contract + validation), TelemetryIngestionService
+      Flights/       flight history and track endpoints, flight query service
+      Connectivity/  staleness service and its background monitor (no endpoints)
+    Realtime/        SignalR hub and notifier
+    Data/            DbContext, entities, migrations, seed
+    Common/          email normalization, startup configuration checks
   tests/FleetOps.Api.Tests/
 ```
 
@@ -35,7 +36,7 @@ Within each feature, endpoints are thin transport adapters; business rules live 
 ## Rationale
 
 - Keeps the core principle of Clean Architecture — business logic independent of transport — without its ceremony.
-- Transport independence is concrete: `TelemetryIngestionService` does not know whether telemetry arrived over HTTP. A future MQTT listener would call the same service; validation, ordering, idempotency, persistence and broadcasting are not duplicated.
+- Transport independence is concrete: `TelemetryIngestionService` does not know whether telemetry arrived over HTTP. A future MQTT listener would call the same service; validation, ordering, idempotency, persistence and broadcasting are not duplicated. Validation is defined once, on the message record (`TelemetryMessage.Validate`), and is called by the HTTP endpoint before the service; the service expects a validated message, so a second transport must call `Validate` as well (and do its own sender authentication, as the endpoint does with the gateway key).
 - Services can be unit-tested without HTTP; endpoints are covered by integration tests through `WebApplicationFactory`.
 - A feature's code is found in one place, which keeps the codebase easy to navigate for a reviewer.
 

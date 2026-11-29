@@ -11,7 +11,7 @@ FleetOps stores users, drones, access assignments, current drone state, flights 
 
 - PostgreSQL (official Docker image) as the single database.
 - Entity Framework Core with the Npgsql provider for data access, using code-first migrations.
-- Migrations are applied automatically at startup in `Development` (so `docker compose up` yields a ready system); seed data runs only in `Development`.
+- Migrations are applied automatically at startup in `Development` (so `docker compose up` yields a ready system); seed data runs only in `Development`. Both are switched on by `Database:MigrateOnStartup=true`, which `appsettings.Development.json` sets; the backend refuses to start if the flag is set outside `Development`. The seed runs only into an empty `users` table.
 - `drone_states.version` is configured as a concurrency token so two concurrent updates of the same drone cannot silently overwrite each other.
 - Integration tests run against a real PostgreSQL instance (Testcontainers), not an in-memory provider.
 

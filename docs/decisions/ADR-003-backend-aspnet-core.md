@@ -21,7 +21,7 @@ Database, data access and real-time delivery are recorded in separate ADRs.
 
 ## Rationale
 
-- Built-in, mature support for what the problem needs: authentication (JWT bearer), policy-based authorization, dependency injection, model validation, structured logging, background services (`BackgroundService` for stale-telemetry detection) and real-time messaging (SignalR, first-party).
+- Built-in, mature support for what the problem needs: authentication (JWT bearer), endpoint authorization (`RequireAuthorization`; roles and assignments are applied by the access rule, see ADR-008), dependency injection, `ProblemDetails` / `ValidationProblem` results for explicit request validation, structured logging, background services (`BackgroundService` for stale-telemetry detection) and real-time messaging (SignalR, first-party).
 - `async`/`await` with asynchronous I/O suits concurrent telemetry ingestion and database access.
 - Integration testing with `WebApplicationFactory` allows testing the full HTTP pipeline, including authorization, in-process.
 - .NET 10 is an LTS release, appropriate for a codebase meant to be maintained.
@@ -29,5 +29,5 @@ Database, data access and real-time delivery are recorded in separate ADRs.
 
 ## Consequences
 
-- Backend and mobile use different languages (C# / TypeScript); the API contract must be documented explicitly (OpenAPI for REST, a written message list for SignalR).
+- Backend and mobile use different languages (C# / TypeScript); the API contract must be documented explicitly. It is written down in `docs/architecture/api-contract.md` (REST, SignalR and ingestion), with `FleetOps.Api.http` for manual requests; no OpenAPI document is generated.
 - The simulator can be a small .NET console app sharing the language but not code with the backend (see ADR-001: components communicate only through the contract).

@@ -37,6 +37,10 @@ X-Gateway-Key: <key>
 | Missing / wrong gateway key | `401` |
 | Unknown serial number | `422` |
 
+A user JWT does not count: without a valid gateway key the response is `401` (ADR-008).
+
+The checks run in the order key (`401`) → payload (`400`) → serial number (`422`). If a concurrent update of the same drone's state still conflicts after one internal retry, the request fails with `500`; resending the same `messageId` is safe.
+
 Rules: see `data-model.md` → "Telemetry ingestion rules".
 
 ## 2. REST (JWT bearer)
@@ -56,6 +60,15 @@ Rules:
 - Visibility: Admin sees all drones; Operator sees assigned drones only. One access rule in the backend serves both REST and SignalR.
 - A drone (or its flight) the user may not see returns **`404`, not `403`**, so existence is not disclosed.
 - Access token lifetime: 8 hours. No refresh tokens. On `401` the app returns to the login screen.
+- `POST /api/auth/login`: `400` with field errors if `email` or `password` is missing; `401` with the same message for an unknown email and a wrong password. The email is matched case-insensitively.
+- `GET /api/auth/me`: `401` if the token's user no longer exists.
+- `GET /api/drones` is ordered by `name`.
+- `GET /api/drones/{id}/flights`: `limit` defaults to 20 and must be 1–100, otherwise `400` with a `limit` field error. In-progress flights are included.
+- A token that is valid but has no readable `sub` or `role` claim gets `401`.
+
+### Update 2026-11-29: assignment endpoints not built
+
+The two Should endpoints (`PUT` / `DELETE /api/drones/{id}/assignments/{userId}`) were not built. Admin management actions are out of scope for this delivery (decided 2026-11-28); assignments come from the Development seed (`data-model.md` → `users`).
 
 ### Shapes
 
@@ -112,9 +125,14 @@ Client → server: **none.** Clients cannot join groups.
 - The client uses automatic reconnect. A reconnect is a new connection, so `OnConnectedAsync` rebuilds groups with current permissions.
 - On `onreconnected`, on first connect, and when the app returns to the foreground, the client fetches a full snapshot via `GET /api/drones`. This covers anything missed while disconnected, for short and long gaps alike.
 - **Ordering:** the client applies a state (from snapshot or event) only if its `version` is greater than the one it holds. Arrival order between snapshot and events does not matter.
-- If automatic reconnect gives up (`onclose`), the app shows "Connection lost — data may be outdated" and keeps retrying in the background.
+- While automatic reconnect is running, the app shows a "reconnecting" banner. If automatic reconnect gives up (`onclose`), the app shows "Connection lost — data may be outdated" and keeps retrying in the background: after 2 s, then doubling up to every 30 s, and at once when the app returns to the foreground. (The banner texts are Turkish in the app; see `mobile/src/strings.ts`.)
+- A `401` during negotiate signs the user out, like a `401` on REST.
 - Stateful reconnect (.NET 8+) is **not** used: it only covers short gaps; the snapshot covers both, with one mechanism.
 - Access revoked while connected (Should): the server sends `AccessChanged` to the user; the client restarts its connection so groups are rebuilt. A short window remains during which events for the revoked drone may still arrive; REST enforces access on every request.
+
+### Update 2026-11-29: `AccessChanged` not built
+
+The `AccessChanged` event (Should) and the client's restart on it were not built, because nothing changes assignments at runtime (no assignment endpoints, see §2). Admin management actions are out of scope for this delivery (decided 2026-11-28). Groups are still rebuilt from current permissions on every new connection, including each reconnect.
 
 ### Tests
 

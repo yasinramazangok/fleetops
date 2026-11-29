@@ -25,7 +25,7 @@ Build the mobile client with React Native using Expo and TypeScript.
 
 ## Consequences
 
-- The Flutter preference is acknowledged openly in the technical decisions document.
+- The Flutter preference is acknowledged openly in the technical decisions document (`DECISIONS.md`).
 - The backend stays client-agnostic: REST and SignalR form the contract, so a Flutter client could connect without backend changes.
 - The mobile app must reach the backend via a configurable address (LAN IP), not `localhost`, which a physical device cannot resolve to the development machine.
 - After a SignalR reconnect, the client re-fetches current state via REST, because messages sent while disconnected are not replayed.
