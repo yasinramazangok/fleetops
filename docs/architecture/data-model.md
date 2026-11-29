@@ -9,7 +9,7 @@ Identity, current state, history and access are stored separately:
 | Concern | Table | Changes |
 |---|---|---|
 | Identity | `users`, `drones` | Rarely |
-| Access | `drone_assignments` | Occasionally (admin) |
+| Access | `drone_assignments` | Occasionally (admin) in the target design; seeded in this delivery (see ADR-008 Update 2026-11-29) |
 | Current state | `drone_states` (1 row per drone) | Every telemetry message (overwritten) |
 | History | `flights`, `telemetry_records` | Append-only |
 
@@ -29,13 +29,13 @@ All timestamps are `timestamptz` in UTC.
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
-| email | text | unique |
+| email | text | unique; stored trimmed and lower-cased, so login is case-insensitive |
 | display_name | text | |
 | password_hash | text | ASP.NET Core `PasswordHasher` |
 | role | text | `Admin` \| `Operator` |
 | created_at | timestamptz | |
 
-No self-signup. Users, drones and assignments are seeded in Development (1 admin, 2 operators, 5 drones); no drone state is seeded.
+No self-signup. Users, drones and assignments are seeded in Development (1 admin, 2 operators, 5 drones); no drone state is seeded. Seed assignments: `operator1` → UAV-01, UAV-02, UAV-05; `operator2` → UAV-03, UAV-04 (the admin sees all five). Demo credentials are in the README.
 
 ### `drones` — identity
 | Column | Type | Notes |
@@ -102,14 +102,14 @@ Constraints and indexes:
 
 ## Telemetry ingestion rules
 
-Implemented in `TelemetryIngestionService` (transport-independent; see ADR-004).
+Rule 1 is enforced by the HTTP endpoint (`TelemetryEndpoints`). Rule 2 is defined on the message record (`TelemetryMessage.Validate`) and called by the endpoint. Rules 3–9 are implemented in `TelemetryIngestionService` (transport-independent; it expects a validated message; see ADR-004). The checks run in this order: key → validation → unknown drone.
 
-1. **Authenticate the sender:** requests must carry the gateway key (one shared key; see "Simplifications").
-2. **Validate:** battery 0–100; latitude ±90; longitude ±180; non-negative speed; heading 0–360; known status value; device timestamp not more than 30 s in the future. Invalid → `400`.
+1. **Authenticate the sender:** requests must carry the gateway key (one shared key; see "Simplifications"). A user JWT does not count.
+2. **Validate:** every field is required and `messageId` must not be the empty GUID; battery 0–100; latitude ±90; longitude ±180; non-negative speed; heading 0–360 (both inclusive); altitude any number (no range); status one of the known values (case-sensitive); device timestamp not more than 30 s in the future. Invalid → `400` with field errors.
 3. **Unknown drone** (serial number not registered) → rejected (`422`).
 4. **Duplicate** (`drone_id, message_id` already stored) → no-op, still success. Retries by the sender are safe (idempotent).
 5. **Persist** every valid, non-duplicate message to `telemetry_records`, including late ones (history value).
-6. **Out-of-order:** if `recorded_at` is older than `drone_states.last_telemetry_at`, the current state is **not** updated and nothing is broadcast.
+6. **Out-of-order:** if `recorded_at` is older than `drone_states.last_telemetry_at` (strictly; an equal timestamp counts as in order), the current state is **not** updated and nothing is broadcast.
 7. **Flight boundaries are derived by the server** from the reported status and the current state (state-based, not transition-based, so missed messages and a missing previous state are handled):
    - Status is not `Idle` and there is no `current_flight_id` → open a new flight, set `current_flight_id`. This also covers the first message for a drone that has no state yet and a flight whose `TakingOff` message was lost.
    - Status is `Idle` and there is a `current_flight_id` → close the flight (`ended_at`, `Completed`), clear `current_flight_id`.
@@ -139,7 +139,7 @@ Implementation notes (`ConnectivityService` + `ConnectivityMonitor`):
 - Boundaries: elapsed exactly 10 s is still `Online`; exactly 60 s is still `Stale`.
 - The check only moves a drone **down** (`Online → Stale`, `Online/Stale → Offline`). Recovery to `Online` happens through ingestion, which sets `Online` on every in-order message (rule 8).
 - Candidates are filtered in the database; only rows whose status must change are loaded and updated (`connectivity_status`, `version + 1`).
-- Concurrency: each drone is saved separately with `version` as the concurrency token. If ingestion updated the row meanwhile, the staleness update conflicts and that drone is skipped for this round — the fresher telemetry wins. The check never retries in a way that could overwrite telemetry. (If the staleness update commits first, ingestion's own conflict retry re-reads the row.)
+- Concurrency: each drone is saved separately with `version` as the concurrency token. If ingestion updated the row meanwhile, the staleness update conflicts and that drone is skipped for this round — the fresher telemetry wins. The check never retries in a way that could overwrite telemetry. (If the staleness update commits first, ingestion's own conflict retry re-reads the row. Ingestion retries once; a second conflict fails the request with `500`, and the sender retries with the same `messageId`, which is safe by rule 4.)
 - A drone without a `drone_states` row is not evaluated.
 - An out-of-order message does not refresh `last_received_at` (rule 6), so late messages alone cannot keep a drone `Online`.
 

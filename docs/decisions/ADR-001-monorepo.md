@@ -19,7 +19,7 @@ Keep backend, mobile app, simulator and documentation in a single GitHub reposit
 
 - One owner and one shared contract: a contract change updates backend, mobile and simulator in a single commit.
 - One link, one clone, one README and one `docker compose up` for the reviewer.
-- One CI workflow and one issue list.
+- One place for CI and one issue list: one workflow per component (`.github/workflows/backend-ci.yml`, `simulator-ci.yml`, `mobile-ci.yml`), each triggered only by changes under its own folder.
 - Repository structure should follow team structure. With a single owner there is nothing to gain from splitting.
 
 ## Consequences

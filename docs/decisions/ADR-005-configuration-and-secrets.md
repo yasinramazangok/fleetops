@@ -27,6 +27,11 @@ The system needs secrets: a JWT signing key, a database password and a gateway k
 - This adds no exposure: the same values were already committed in `.env.example` and `appsettings.Development.json`, and the fail-fast check still rejects every `dev-only` key outside `Development`. Compose sets `ASPNETCORE_ENVIRONMENT=Development` for the backend container, because it is the local demo.
 - The PostgreSQL host port defaults to `15432` (bound to `127.0.0.1`) to avoid clashing with a locally installed PostgreSQL; the development connection string uses the same port.
 
+### Update 2026-11-29: README and startup checks
+
+- The reviewer flow is `docker compose up --build`; the `cp .env.example .env` step in Context and Consequences is no longer needed (see the update above). The README documents the run steps, the environment variables and the demo credentials.
+- Startup also fails fast when the connection string `ConnectionStrings:FleetOps` is missing, when the connectivity thresholds are inconsistent (`data-model.md` → Connectivity), and when `Database:MigrateOnStartup` is set outside `Development` (ADR-006). The `dev-only` check is a case-insensitive prefix match.
+
 ## Alternatives Considered
 
 - **Commit real-looking secrets in `appsettings.json`:** zero friction, but leaks into Git history permanently and normalizes an unsafe practice.
