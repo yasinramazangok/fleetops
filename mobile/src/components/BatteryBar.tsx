@@ -1,8 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { batteryTone } from '@/drones/presentation';
+import { batteryIcon, batteryTone } from '@/drones/presentation';
 import { strings } from '@/strings';
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, fontWeight, radius, size, spacing, typography } from '@/theme';
+
+import { Icon } from './Icon';
 
 type Props = { batteryPct: number };
 
@@ -12,11 +14,8 @@ export function BatteryBar({ batteryPct }: Props) {
   const toneColors = colors.status[tone];
 
   return (
-    <View
-      style={styles.row}
-      accessible
-      accessibilityLabel={`${strings.drones.battery} %${pct}`}
-    >
+    <View style={styles.row} accessible accessibilityLabel={`${strings.drones.battery} %${pct}`}>
+      <Icon name={batteryIcon(pct)} color={toneColors.solid} />
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${pct}%`, backgroundColor: toneColors.solid }]} />
       </View>
@@ -29,23 +28,23 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   track: {
     flex: 1,
-    height: 6,
-    borderRadius: radius.pill,
+    height: size.batteryTrack,
+    borderRadius: radius.full,
     backgroundColor: colors.track,
     overflow: 'hidden',
   },
   fill: {
     height: '100%',
-    borderRadius: radius.pill,
+    borderRadius: radius.full,
   },
   value: {
-    minWidth: 44,
+    ...typography.body,
+    minWidth: size.batteryValue,
     textAlign: 'right',
-    fontSize: fontSize.body,
     fontWeight: fontWeight.semibold,
     fontVariant: ['tabular-nums'],
   },

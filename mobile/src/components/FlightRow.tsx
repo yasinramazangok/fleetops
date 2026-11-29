@@ -4,9 +4,10 @@ import { formatDateTime, formatDuration } from '@/drones/format';
 import { flightDurationMs, flightStatusView } from '@/drones/presentation';
 import type { FlightSummary } from '@/drones/types';
 import { strings } from '@/strings';
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, fontWeight, spacing, surface, typography } from '@/theme';
 
 import { Badge } from './Badge';
+import { Icon } from './Icon';
 
 type Props = { flight: FlightSummary; now: number; onPress: () => void };
 
@@ -26,12 +27,13 @@ export function FlightRow({ flight, now, onPress }: Props) {
         android_ripple={{ color: colors.ripple }}
         style={styles.row}
       >
+        <Icon name="map-marker-path" />
         <View style={styles.text}>
           <Text style={styles.startedAt}>{startedAt}</Text>
           <Text style={styles.duration}>{duration}</Text>
         </View>
         <Badge label={status.label} tone={status.tone} />
-        <Text style={styles.chevron}>›</Text>
+        <Icon name="chevron-right" color={colors.textSubtle} />
       </Pressable>
     </View>
   );
@@ -39,36 +41,30 @@ export function FlightRow({ flight, now, onPress }: Props) {
 
 const styles = StyleSheet.create({
   clip: {
-    borderRadius: radius.md,
+    ...surface,
     overflow: 'hidden',
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.sm,
   },
   text: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   startedAt: {
-    fontSize: fontSize.body,
+    ...typography.body,
     fontWeight: fontWeight.semibold,
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   duration: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     color: colors.textMuted,
     fontVariant: ['tabular-nums'],
-  },
-  chevron: {
-    fontSize: fontSize.h2,
-    color: colors.textSubtle,
   },
 });

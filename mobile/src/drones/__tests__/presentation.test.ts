@@ -3,8 +3,10 @@ import { describe, expect, it } from '@jest/globals';
 import { makeDrone, makePoint, makeState } from '@/testing/fixtures';
 
 import {
+  batteryIcon,
   batteryTone,
   connectivityStatusView,
+  counterTone,
   fleetCounters,
   flightDurationMs,
   flightStatusView,
@@ -59,6 +61,36 @@ describe('batteryTone', () => {
     [100, 'success'],
   ] as const)('%s %% → %s', (pct, tone) => {
     expect(batteryTone(pct)).toBe(tone);
+  });
+});
+
+describe('batteryIcon', () => {
+  it.each([
+    [0, 'battery-alert-variant-outline'],
+    [19.9, 'battery-alert-variant-outline'],
+    [20, 'battery-20'],
+    [24, 'battery-20'],
+    [25, 'battery-30'],
+    [55, 'battery-60'],
+    [94, 'battery-90'],
+    [95, 'battery'],
+    [100, 'battery'],
+  ] as const)('%s %% → %s', (pct, icon) => {
+    expect(batteryIcon(pct)).toBe(icon);
+  });
+});
+
+describe('counterTone', () => {
+  it('keeps every counter neutral at zero', () => {
+    expect(counterTone('total', 0)).toBe('neutral');
+    expect(counterTone('airborne', 0)).toBe('neutral');
+    expect(counterTone('connectivityIssues', 0)).toBe('neutral');
+  });
+
+  it('colours only non-zero airborne (info) and connectivity issue (warning) counts', () => {
+    expect(counterTone('total', 5)).toBe('neutral');
+    expect(counterTone('airborne', 2)).toBe('info');
+    expect(counterTone('connectivityIssues', 1)).toBe('warning');
   });
 });
 

@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.30",
+    "@expo/vector-icons": "^15.0.2",
     "@microsoft/signalr": "^10.0.11",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",

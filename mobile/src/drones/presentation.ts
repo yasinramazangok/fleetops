@@ -98,8 +98,44 @@ export function fleetCounters(drones: readonly DroneSummary[]): FleetCounters {
   };
 }
 
+/** Colour of a summary counter: only a non-zero airborne or connectivity count carries meaning. */
+export function counterTone(counter: keyof FleetCounters, count: number): StatusTone {
+  if (count === 0) return 'neutral';
+  switch (counter) {
+    case 'total':
+      return 'neutral';
+    case 'airborne':
+      return 'info';
+    case 'connectivityIssues':
+      return 'warning';
+  }
+}
+
 export function batteryTone(batteryPct: number): StatusTone {
   return batteryPct < LOW_BATTERY_PCT ? 'danger' : 'success';
+}
+
+// Material Community Icons battery glyphs, 10 % steps up to full.
+const BATTERY_LEVEL_ICONS = [
+  'battery-10',
+  'battery-20',
+  'battery-30',
+  'battery-40',
+  'battery-50',
+  'battery-60',
+  'battery-70',
+  'battery-80',
+  'battery-90',
+  'battery',
+] as const;
+
+export type BatteryIcon = 'battery-alert-variant-outline' | (typeof BATTERY_LEVEL_ICONS)[number];
+
+/** The battery glyph for a level: an alert below the low-battery limit, otherwise the nearest 10 % step. */
+export function batteryIcon(batteryPct: number): BatteryIcon {
+  if (batteryTone(batteryPct) === 'danger') return 'battery-alert-variant-outline';
+  const step = Math.min(BATTERY_LEVEL_ICONS.length, Math.max(1, Math.round(batteryPct / 10)));
+  return BATTERY_LEVEL_ICONS[step - 1] ?? 'battery';
 }
 
 export function formatTimeAgo(isoTimestamp: string, now: number): string {

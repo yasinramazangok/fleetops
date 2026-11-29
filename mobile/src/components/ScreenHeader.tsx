@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { strings } from '@/strings';
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, fontWeight, radius, size, spacing, typography } from '@/theme';
+
+import { Icon } from './Icon';
 
 type Props = {
   title?: string;
@@ -12,7 +14,7 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Custom header of a pushed screen: back control, then title in the list screen's style. */
+/** Custom header of a pushed screen: back control, then a headline title (Material 3 medium top app bar). */
 export function ScreenHeader({ title, subtitle, children }: Props) {
   return (
     <View style={styles.header}>
@@ -50,10 +52,9 @@ function BackButton() {
         accessibilityRole="button"
         accessibilityLabel={strings.navigation.backAccessibility}
         android_ripple={{ color: colors.ripple }}
-        hitSlop={spacing.sm}
         style={styles.back}
       >
-        <Text style={styles.backArrow}>←</Text>
+        <Icon name="arrow-left" size="lg" color={colors.accent} />
         <Text style={styles.backLabel}>{strings.navigation.back}</Text>
       </Pressable>
     </View>
@@ -64,43 +65,38 @@ const styles = StyleSheet.create({
   header: {
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.md,
   },
+  // Pulled left so the arrow, not the ripple's edge, lines up with the title.
   backClip: {
     alignSelf: 'flex-start',
-    marginLeft: -spacing.sm,
-    borderRadius: radius.pill,
+    marginLeft: -spacing.md,
+    borderRadius: radius.full,
     overflow: 'hidden',
   },
   back: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    minHeight: 40,
-    paddingHorizontal: spacing.sm,
-  },
-  backArrow: {
-    fontSize: fontSize.title,
-    fontWeight: fontWeight.semibold,
-    color: colors.accent,
+    minHeight: size.touchTarget,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
   },
   backLabel: {
-    fontSize: fontSize.body,
+    ...typography.body,
     fontWeight: fontWeight.semibold,
     color: colors.accent,
   },
   titleBlock: {
-    gap: 2,
+    gap: spacing.xxs,
   },
   title: {
-    fontSize: fontSize.display,
-    fontWeight: fontWeight.bold,
+    ...typography.headline,
     color: colors.text,
-    letterSpacing: -0.5,
   },
   subtitle: {
-    fontSize: fontSize.body,
+    ...typography.body,
     color: colors.textMuted,
   },
 });

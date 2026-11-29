@@ -6,17 +6,20 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type TextInputProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, type FieldErrors } from '@/api/client';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
+import { Icon } from '@/components/Icon';
 import { apiUrl, apiUrlSource } from '@/config';
 import { strings } from '@/strings';
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, layout, radius, size, spacing, typography } from '@/theme';
 
 type SignInFieldErrors = { email?: string; password?: string };
 
@@ -27,6 +30,8 @@ export default function SignInScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<SignInFieldErrors>({});
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
 
   async function handleSignIn() {
     setSending(true);
@@ -43,66 +48,82 @@ export default function SignInScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.screen}>
+      {/* Light icons on the brand block; the root layout's dark style returns when this screen unmounts. */}
+      <StatusBar style="light" />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.brand}>
-            <View style={styles.accentRule} />
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Flat block under the status bar; the brand sits on its bottom edge, on the screen margin. */}
+          <View
+            style={[
+              styles.brandBlock,
+              { minHeight: windowHeight * layout.brandBlockRatio, paddingTop: insets.top + spacing.xl },
+            ]}
+          >
+            <View style={styles.brandMark}>
+              <Icon name="quadcopter" size="xl" color={colors.onBrand} />
+            </View>
             <Text style={styles.appName}>{strings.appName}</Text>
             <Text style={styles.subtitle}>{strings.signIn.subtitle}</Text>
           </View>
 
-          <View style={styles.form}>
-            <Field
-              label={strings.signIn.email}
-              error={fieldErrors.email}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="username"
-              editable={!sending}
-              returnKeyType="next"
-            />
-            <Field
-              label={strings.signIn.password}
-              error={fieldErrors.password}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="password"
-              textContentType="password"
-              editable={!sending}
-              returnKeyType="go"
-              onSubmitEditing={() => void handleSignIn()}
-            />
+          <View style={styles.body}>
+            <View style={styles.form}>
+              <Field
+                label={strings.signIn.email}
+                error={fieldErrors.email}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                keyboardType="email-address"
+                textContentType="username"
+                editable={!sending}
+                returnKeyType="next"
+              />
+              <Field
+                label={strings.signIn.password}
+                error={fieldErrors.password}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="password"
+                textContentType="password"
+                editable={!sending}
+                returnKeyType="go"
+                onSubmitEditing={() => void handleSignIn()}
+              />
 
-            {error ? (
-              <View style={styles.errorBox} accessibilityRole="alert">
-                <Text style={styles.errorBoxText}>{error}</Text>
-              </View>
+              {error ? (
+                <View style={styles.errorBox} accessibilityRole="alert">
+                  <Icon name="alert-circle-outline" color={colors.status.danger.solid} />
+                  <Text style={styles.errorBoxText}>{error}</Text>
+                </View>
+              ) : null}
+
+              <Button
+                title={sending ? strings.signIn.submitting : strings.signIn.submit}
+                onPress={() => void handleSignIn()}
+                disabled={sending}
+                style={styles.submit}
+              />
+            </View>
+
+            {__DEV__ ? (
+              <Text style={apiUrl ? styles.devHint : styles.devError}>
+                {apiUrl && apiUrlSource ? strings.common.backendLine(apiUrl, apiUrlSource) : strings.common.missingApiUrl}
+              </Text>
             ) : null}
-
-            <Button
-              title={sending ? strings.signIn.submitting : strings.signIn.submit}
-              onPress={() => void handleSignIn()}
-              disabled={sending}
-              style={styles.submit}
-            />
           </View>
-
-          {__DEV__ ? (
-            <Text style={apiUrl ? styles.devHint : styles.devError}>
-              {apiUrl && apiUrlSource ? strings.common.backendLine(apiUrl, apiUrlSource) : strings.common.missingApiUrl}
-            </Text>
-          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -153,7 +174,7 @@ function toTurkishFieldErrors(errors: FieldErrors): SignInFieldErrors {
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  screen: {
     flex: 1,
     backgroundColor: colors.background,
   },
@@ -162,84 +183,96 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    justifyContent: 'center',
-    padding: spacing.xl,
     gap: spacing.xxl,
   },
-  brand: {
+  // Flat brand colour, no shadow; content aligned to its bottom edge and the screen margin.
+  brandBlock: {
+    justifyContent: 'flex-end',
     gap: spacing.xs,
+    paddingHorizontal: layout.screenMargin,
+    paddingBottom: spacing.xl,
+    backgroundColor: colors.brandBlock,
   },
-  accentRule: {
-    width: 32,
-    height: 4,
-    backgroundColor: colors.accent,
+  // Subtle tonal container (Material 3) holding the brand icon.
+  brandMark: {
+    width: size.brandMark,
+    height: size.brandMark,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.brandContainer,
   },
   appName: {
-    fontSize: fontSize.display,
-    fontWeight: fontWeight.bold,
-    color: colors.text,
-    letterSpacing: -0.5,
+    ...typography.display,
+    color: colors.onBrand,
   },
   subtitle: {
-    fontSize: fontSize.title,
-    color: colors.textMuted,
+    ...typography.title,
+    fontWeight: typography.body.fontWeight,
+    color: colors.onBrand,
+  },
+  body: {
+    gap: spacing.xxl,
+    paddingHorizontal: layout.screenMargin,
   },
   form: {
     gap: spacing.lg,
   },
   field: {
-    gap: spacing.xs + 2,
+    gap: spacing.sm,
   },
   label: {
-    fontSize: fontSize.caption,
-    fontWeight: fontWeight.semibold,
+    ...typography.overline,
     color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
   },
   input: {
-    minHeight: 48,
+    ...typography.body,
+    minHeight: size.touchTarget,
     paddingHorizontal: spacing.md,
-    fontSize: fontSize.body,
     color: colors.text,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: size.outline,
     borderColor: colors.borderStrong,
-    borderRadius: radius.sm,
+    borderRadius: radius.xs,
   },
+  // The thicker outline takes its width from the padding, so the text does not shift.
   inputFocused: {
     borderColor: colors.accent,
-    borderWidth: 2,
-    paddingHorizontal: spacing.md - 1,
+    borderWidth: size.outlineFocused,
+    paddingHorizontal: spacing.md - (size.outlineFocused - size.outline),
   },
   inputError: {
     borderColor: colors.status.danger.solid,
   },
   fieldError: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     color: colors.status.danger.text,
   },
   errorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.sm,
     backgroundColor: colors.status.danger.tint,
-    borderLeftWidth: 3,
+    borderLeftWidth: size.accentBorder,
     borderLeftColor: colors.status.danger.solid,
   },
   errorBoxText: {
-    fontSize: fontSize.body,
+    ...typography.body,
+    flex: 1,
     color: colors.status.danger.text,
   },
   submit: {
     marginTop: spacing.sm,
   },
   devHint: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     color: colors.textSubtle,
   },
   devError: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     color: colors.status.danger.text,
   },
 });

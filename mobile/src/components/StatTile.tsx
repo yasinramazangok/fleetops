@@ -1,13 +1,20 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, spacing, surface, typography, type StatusTone } from '@/theme';
 
-type Props = { label: string; value: number };
+type Props = {
+  label: string;
+  value: number;
+  /** Colours the value when the count means something; neutral keeps the text colour. */
+  tone?: StatusTone;
+};
 
-export function StatTile({ label, value }: Props) {
+export function StatTile({ label, value, tone = 'neutral' }: Props) {
+  const valueColor = tone === 'neutral' ? colors.text : colors.status[tone].text;
+
   return (
     <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={styles.value}>{value}</Text>
+      <Text style={[styles.value, { color: valueColor }]}>{value}</Text>
       <Text style={styles.label} numberOfLines={2}>
         {label}
       </Text>
@@ -17,23 +24,17 @@ export function StatTile({ label, value }: Props) {
 
 const styles = StyleSheet.create({
   tile: {
+    ...surface,
     flex: 1,
     padding: spacing.md,
-    gap: spacing.xs,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    gap: spacing.xxs,
   },
   value: {
-    fontSize: fontSize.h2,
-    fontWeight: fontWeight.bold,
-    color: colors.text,
+    ...typography.headline,
     fontVariant: ['tabular-nums'],
   },
   label: {
-    fontSize: fontSize.caption,
-    fontWeight: fontWeight.medium,
+    ...typography.label,
     color: colors.textMuted,
   },
 });

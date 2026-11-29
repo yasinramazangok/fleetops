@@ -14,7 +14,7 @@ export const strings = {
   signIn: {
     subtitle: 'İHA Filo Yönetimi',
     email: 'E-posta',
-    password: 'Şifre',
+    password: 'ŞİFRE',
     submit: 'Giriş yap',
     submitting: 'Giriş yapılıyor…',
     invalidCredentials: 'E-posta veya şifre hatalı.',

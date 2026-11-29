@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, spacing, surface, typography } from '@/theme';
 
 /** A titled block of a detail screen. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -24,17 +24,14 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.sm,
   },
+  // Section headers are overlines, so they never compete with the data values below them.
   title: {
-    fontSize: fontSize.title,
-    fontWeight: fontWeight.bold,
-    color: colors.text,
+    ...typography.overline,
+    color: colors.textMuted,
   },
   card: {
+    ...surface,
     padding: spacing.lg,
     gap: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
   },
 });
