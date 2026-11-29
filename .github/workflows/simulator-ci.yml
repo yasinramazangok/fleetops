@@ -1,0 +1,52 @@
+name: Simulator CI
+
+on:
+  pull_request:
+    paths:
+      - "simulator/**"
+      - ".github/workflows/simulator-ci.yml"
+  push:
+    branches: [master]
+    paths:
+      - "simulator/**"
+      - ".github/workflows/simulator-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulator-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: simulator
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: simulator/global.json
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('simulator/**/*.csproj', 'simulator/Directory.Build.props', 'simulator/global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore
+
+      # TreatWarningsAsErrors comes from simulator/Directory.Build.props.
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      # Pure unit tests (flight model, scenarios, retry policy); no backend or Docker needed.
+      - name: Test
+        run: dotnet test --no-build --configuration Release --logger "console;verbosity=normal"
