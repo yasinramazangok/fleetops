@@ -3,16 +3,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { connectivityStatusView, formatTimeAgo, operationalStatusView } from '@/drones/presentation';
 import type { DroneState, DroneSummary } from '@/drones/types';
 import { strings } from '@/strings';
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, fontWeight, spacing, surface, typography } from '@/theme';
 
 import { Badge } from './Badge';
 import { BatteryBar } from './BatteryBar';
+import { Icon } from './Icon';
 
 type Props = { drone: DroneSummary; now: number; onPress: () => void };
 
 export function DroneCard({ drone, now, onPress }: Props) {
   return (
-    // The wrapper carries the elevation and clips the Android ripple to the rounded shape.
+    // The wrapper clips the Android ripple to the rounded shape.
     <View style={styles.clip}>
       <Pressable
         onPress={onPress}
@@ -52,12 +53,20 @@ function StateDetails({ state, now }: { state: DroneState; now: number }) {
       <BatteryBar batteryPct={state.batteryPct} />
 
       <View style={styles.footer}>
-        <Text style={styles.motion}>
-          {showMotion
-            ? strings.drones.altitudeAndSpeed(Math.round(state.altitudeM), Math.round(state.speedMps))
-            : ''}
-        </Text>
-        <Text style={styles.lastSeen}>{formatTimeAgo(state.lastReceivedAt, now)}</Text>
+        <View style={styles.fact}>
+          {showMotion ? (
+            <>
+              <Icon name="elevation-rise" size="sm" />
+              <Text style={styles.motion}>
+                {strings.drones.altitudeAndSpeed(Math.round(state.altitudeM), Math.round(state.speedMps))}
+              </Text>
+            </>
+          ) : null}
+        </View>
+        <View style={styles.fact}>
+          <Icon name="clock-outline" size="sm" />
+          <Text style={styles.lastSeen}>{formatTimeAgo(state.lastReceivedAt, now)}</Text>
+        </View>
       </View>
     </>
   );
@@ -65,31 +74,27 @@ function StateDetails({ state, now }: { state: DroneState; now: number }) {
 
 const styles = StyleSheet.create({
   clip: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    ...surface,
     overflow: 'hidden',
-    elevation: 1,
   },
   card: {
     padding: spacing.lg,
     gap: spacing.md,
   },
   identity: {
-    gap: 2,
+    gap: spacing.xxs,
   },
   name: {
-    fontSize: fontSize.title,
+    ...typography.title,
     fontWeight: fontWeight.bold,
     color: colors.text,
   },
   meta: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     color: colors.textMuted,
   },
   noData: {
-    fontSize: fontSize.body,
+    ...typography.body,
     color: colors.textSubtle,
   },
   badges: {
@@ -105,14 +110,19 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
+  fact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
   motion: {
-    fontSize: fontSize.body,
+    ...typography.body,
     fontWeight: fontWeight.medium,
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   lastSeen: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     color: colors.textMuted,
     fontVariant: ['tabular-nums'],
   },

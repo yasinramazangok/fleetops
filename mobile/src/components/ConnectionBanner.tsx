@@ -3,30 +3,36 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLiveState } from '@/realtime/LiveStateProvider';
 import { strings } from '@/strings';
-import { colors, fontSize, fontWeight, spacing } from '@/theme';
+import { colors, fontWeight, spacing, typography } from '@/theme';
+
+import { Icon, type IconName } from './Icon';
 
 /** Shown while the live connection is down; hidden while connected or connecting for the first time. */
 export function ConnectionBanner() {
   const { connection } = useLiveState();
   const insets = useSafeAreaInsets();
 
-  const message =
+  const content: { icon: IconName; message: string } | null =
     connection === 'reconnecting'
-      ? strings.realtime.reconnecting
+      ? { icon: 'sync', message: strings.realtime.reconnecting }
       : connection === 'disconnected'
-        ? strings.realtime.connectionLost
+        ? { icon: 'wifi-off', message: strings.realtime.connectionLost }
         : null;
-  if (message === null) return null;
+  if (content === null) return null;
 
   return (
     <View style={[styles.banner, { paddingBottom: spacing.sm + insets.bottom }]} accessibilityRole="alert">
-      <Text style={styles.text}>{message}</Text>
+      <Icon name={content.icon} size="sm" color={colors.status.warning.text} />
+      <Text style={styles.text}>{content.message}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingTop: spacing.sm,
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.status.warning.tint,
@@ -34,9 +40,9 @@ const styles = StyleSheet.create({
     borderTopColor: colors.status.warning.solid,
   },
   text: {
-    fontSize: fontSize.caption,
-    fontWeight: fontWeight.medium,
+    ...typography.label,
+    flex: 1,
+    fontWeight: fontWeight.semibold,
     color: colors.status.warning.text,
-    textAlign: 'center',
   },
 });

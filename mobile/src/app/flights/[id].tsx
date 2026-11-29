@@ -19,7 +19,7 @@ import { useNow } from '@/drones/useNow';
 import { useLiveState } from '@/realtime/LiveStateProvider';
 import { appendTrackPoint, trackPointFromState } from '@/realtime/liveTrack';
 import { strings } from '@/strings';
-import { colors, fontSize, spacing } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 
 /** Flight facts passed by the drone detail. Missing when the screen is opened directly. */
 type FlightParams = { startedAt: string | null; endedAt: string | null; status: FlightStatus | null };
@@ -152,20 +152,35 @@ function FlightSummarySection({ flight, summary }: { flight: FlightParams; summa
       <Card>
         <InfoGrid
           items={[
-            { label: strings.flightDetail.start, value: startedAt ? formatDateTime(startedAt) : unknown },
+            {
+              label: strings.flightDetail.start,
+              value: startedAt ? formatDateTime(startedAt) : unknown,
+              icon: 'clock-start',
+            },
             {
               label: strings.flightDetail.end,
               value: inProgress ? strings.labels.flightStatus.InProgress : endedAt ? formatDateTime(endedAt) : unknown,
+              icon: 'flag-checkered',
             },
-            { label: strings.flightDetail.duration, value: durationMs === null ? unknown : formatDuration(durationMs) },
-            { label: strings.flightDetail.pointCount, value: String(summary?.pointCount ?? 0) },
+            {
+              label: strings.flightDetail.duration,
+              value: durationMs === null ? unknown : formatDuration(durationMs),
+              icon: 'timer-outline',
+            },
+            {
+              label: strings.flightDetail.pointCount,
+              value: String(summary?.pointCount ?? 0),
+              icon: 'map-marker-multiple-outline',
+            },
             {
               label: strings.flightDetail.maxAltitude,
               value: summary ? formatAltitude(summary.maxAltitudeM) : unknown,
+              icon: 'elevation-rise',
             },
             {
               label: strings.flightDetail.battery,
               value: summary ? strings.flightDetail.batteryRange(summary.batteryStartPct, summary.batteryEndPct) : unknown,
+              icon: 'battery-outline',
             },
           ]}
         />
@@ -196,14 +211,17 @@ function trackMarkers(first: TrackPoint, last: TrackPoint, inProgress: boolean):
     latitude: first.latitude,
     longitude: first.longitude,
     color: colors.accent,
+    icon: 'play',
   };
   // A single-point track also ends up as one combined marker.
+  // An open flight ends at the drone's current position (blue); a finished one at a neutral flag.
   return combineIfSamePlace(start, {
     key: 'end',
     title: inProgress ? strings.flightDetail.lastPosition : strings.flightDetail.end,
     latitude: last.latitude,
     longitude: last.longitude,
-    color: inProgress ? colors.status.info.solid : colors.status.danger.solid,
+    color: inProgress ? colors.status.info.solid : colors.status.neutral.solid,
+    icon: inProgress ? 'quadcopter' : 'flag-checkered',
   });
 }
 
@@ -241,7 +259,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   noData: {
-    fontSize: fontSize.body,
+    ...typography.body,
     color: colors.textSubtle,
   },
 });

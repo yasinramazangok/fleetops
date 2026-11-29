@@ -1,18 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
 import { DroneCard } from '@/components/DroneCard';
+import { InlineError, Spinner, StateMessage } from '@/components/ScreenStates';
 import { StatTile } from '@/components/StatTile';
-import { fleetCounters, roleLabel } from '@/drones/presentation';
+import { counterTone, fleetCounters, roleLabel } from '@/drones/presentation';
 import type { DroneSummary } from '@/drones/types';
 import { useNow } from '@/drones/useNow';
 import { useLiveState } from '@/realtime/LiveStateProvider';
 import { strings } from '@/strings';
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 
 export default function DroneListScreen() {
   const { state: auth, signOut } = useAuth();
@@ -56,18 +57,17 @@ export default function DroneListScreen() {
             {strings.drones.userLine(displayName, roleLabel(role))}
           </Text>
         </View>
-        <Button title={strings.drones.signOut} variant="text" onPress={() => void signOut()} />
+        <Button title={strings.drones.signOut} variant="text" icon="logout" onPress={() => void signOut()} />
       </View>
 
       {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.accent} />
-        </View>
+        <Spinner />
       ) : drones === null ? (
-        <View style={styles.centered}>
-          <Text style={styles.message}>{error ?? strings.drones.loadFailed}</Text>
-          <Button title={strings.common.retry} variant="secondary" onPress={() => void retry()} />
-        </View>
+        <StateMessage
+          icon="alert-circle-outline"
+          message={error ?? strings.drones.loadFailed}
+          action={{ title: strings.common.retry, onPress: () => void retry() }}
+        />
       ) : (
         <FlatList
           data={drones}
@@ -82,7 +82,7 @@ export default function DroneListScreen() {
           contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={Separator}
           ListHeaderComponent={<ListHeader drones={drones} error={error} />}
-          ListEmptyComponent={<Text style={styles.empty}>{strings.drones.empty}</Text>}
+          ListEmptyComponent={<StateMessage icon="quadcopter" message={strings.drones.empty} />}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -103,15 +103,15 @@ function ListHeader({ drones, error }: { drones: DroneSummary[]; error: string |
   return (
     <View style={styles.listHeader}>
       <View style={styles.counters}>
-        <StatTile label={strings.drones.counterTotal} value={total} />
-        <StatTile label={strings.drones.counterAirborne} value={airborne} />
-        <StatTile label={strings.drones.counterConnectivityIssue} value={connectivityIssues} />
+        <StatTile label={strings.drones.counterTotal} value={total} tone={counterTone('total', total)} />
+        <StatTile label={strings.drones.counterAirborne} value={airborne} tone={counterTone('airborne', airborne)} />
+        <StatTile
+          label={strings.drones.counterConnectivityIssue}
+          value={connectivityIssues}
+          tone={counterTone('connectivityIssues', connectivityIssues)}
+        />
       </View>
-      {error ? (
-        <View style={styles.inlineError} accessibilityRole="alert">
-          <Text style={styles.inlineErrorText}>{error}</Text>
-        </View>
-      ) : null}
+      {error ? <InlineError message={error} /> : null}
     </View>
   );
 }
@@ -135,29 +135,15 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   title: {
-    fontSize: fontSize.display,
-    fontWeight: fontWeight.bold,
+    ...typography.display,
     color: colors.text,
-    letterSpacing: -0.5,
   },
   userLine: {
-    fontSize: fontSize.body,
+    ...typography.body,
     color: colors.textMuted,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.lg,
-  },
-  message: {
-    fontSize: fontSize.body,
-    color: colors.text,
-    textAlign: 'center',
   },
   listContent: {
     paddingHorizontal: spacing.lg,
@@ -172,24 +158,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  inlineError: {
-    padding: spacing.md,
-    borderRadius: radius.sm,
-    backgroundColor: colors.status.danger.tint,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.status.danger.solid,
-  },
-  inlineErrorText: {
-    fontSize: fontSize.caption,
-    color: colors.status.danger.text,
-  },
   separator: {
     height: spacing.md,
-  },
-  empty: {
-    marginTop: spacing.xxl,
-    fontSize: fontSize.body,
-    color: colors.textMuted,
-    textAlign: 'center',
   },
 });

@@ -1,9 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontSize, fontWeight, radius, spacing, type StatusTone } from '@/theme';
+import { colors, fontWeight, radius, size, spacing, typography, type StatusTone } from '@/theme';
 
 type Props = { label: string; tone: StatusTone };
 
+/** A status in a tonal container; the dot repeats the tone for a quick scan. */
 export function Badge({ label, tone }: Props) {
   const toneColors = colors.status[tone];
 
@@ -20,18 +21,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: spacing.xs + 2,
-    paddingHorizontal: spacing.sm + 2,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
+    borderRadius: radius.full,
   },
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: size.statusDot,
+    height: size.statusDot,
+    borderRadius: radius.full,
   },
   label: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     fontWeight: fontWeight.semibold,
   },
 });

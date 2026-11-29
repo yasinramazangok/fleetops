@@ -21,7 +21,7 @@ import { useNow } from '@/drones/useNow';
 import { useLiveState } from '@/realtime/LiveStateProvider';
 import { appendTrackPoint, trackPointFromState } from '@/realtime/liveTrack';
 import { strings } from '@/strings';
-import { colors, fontSize, spacing } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 
 type Loaded = { drone: DroneDetail; flights: FlightSummary[] };
 
@@ -174,13 +174,18 @@ function StateDetails({ state }: { state: DroneState }) {
       <BatteryBar batteryPct={state.batteryPct} />
       <InfoGrid
         items={[
-          { label: strings.droneDetail.altitude, value: formatAltitude(state.altitudeM) },
-          { label: strings.droneDetail.speed, value: formatSpeed(state.speedMps) },
-          { label: strings.droneDetail.heading, value: formatHeading(state.headingDeg) },
-          { label: strings.droneDetail.lastData, value: formatTimeAgo(state.lastReceivedAt, now) },
+          { label: strings.droneDetail.altitude, value: formatAltitude(state.altitudeM), icon: 'elevation-rise' },
+          { label: strings.droneDetail.speed, value: formatSpeed(state.speedMps), icon: 'speedometer' },
+          { label: strings.droneDetail.heading, value: formatHeading(state.headingDeg), icon: 'compass-outline' },
+          {
+            label: strings.droneDetail.lastData,
+            value: formatTimeAgo(state.lastReceivedAt, now),
+            icon: 'clock-outline',
+          },
           {
             label: strings.droneDetail.coordinates,
             value: formatCoordinates(state.latitude, state.longitude),
+            icon: 'crosshairs-gps',
             wide: true,
           },
         ]}
@@ -203,6 +208,7 @@ function DroneLocation({ drone, state, path }: LocationProps) {
     latitude: drone.homeLatitude,
     longitude: drone.homeLongitude,
     color: colors.status.neutral.solid,
+    icon: 'home',
   };
   const markers = state
     ? combineIfSamePlace(home, {
@@ -211,6 +217,7 @@ function DroneLocation({ drone, state, path }: LocationProps) {
         latitude: state.latitude,
         longitude: state.longitude,
         color: colors.status.info.solid,
+        icon: 'quadcopter',
       })
     : [home];
 
@@ -347,11 +354,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   noData: {
-    fontSize: fontSize.body,
+    ...typography.body,
     color: colors.textSubtle,
   },
   caption: {
-    fontSize: fontSize.caption,
+    ...typography.label,
     color: colors.textMuted,
   },
   flights: {

@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, fontSize, fontWeight, radius, spacing } from '@/theme';
+import { colors, fontWeight, opacity, radius, size, spacing, typography } from '@/theme';
+
+import { Icon, type IconName } from './Icon';
 
 type Variant = 'primary' | 'secondary' | 'text';
 
@@ -8,16 +10,20 @@ type Props = {
   title: string;
   onPress: () => void;
   variant?: Variant;
+  /** Leading icon; decorative, the title stays the label. */
+  icon?: IconName;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ title, onPress, variant = 'primary', disabled = false, style }: Props) {
+/** Material 3 filled, outlined and text buttons: fully rounded, at least 48 dp high. */
+export function Button({ title, onPress, variant = 'primary', icon, disabled = false, style }: Props) {
   const isPrimary = variant === 'primary';
+  const labelColor = labelColors[variant];
 
   return (
     // The wrapper clips the Android ripple to the rounded shape.
-    <View style={[styles.clip, variant === 'text' && styles.clipText, style]}>
+    <View style={[styles.clip, style]}>
       <Pressable
         onPress={onPress}
         disabled={disabled}
@@ -31,34 +37,41 @@ export function Button({ title, onPress, variant = 'primary', disabled = false, 
           disabled && styles.disabled,
         ]}
       >
-        <Text style={[styles.label, labelStyles[variant]]}>{title}</Text>
+        {icon ? <Icon name={icon} color={labelColor} /> : null}
+        <Text style={[styles.label, { color: labelColor }]}>{title}</Text>
       </Pressable>
     </View>
   );
 }
 
+const labelColors: Record<Variant, string> = {
+  primary: colors.onAccent,
+  secondary: colors.text,
+  text: colors.accent,
+};
+
 const styles = StyleSheet.create({
   clip: {
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
     overflow: 'hidden',
   },
-  clipText: {
-    borderRadius: radius.pill,
-  },
   base: {
-    minHeight: 48,
-    paddingHorizontal: spacing.lg,
+    minHeight: size.touchTarget,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.full,
   },
   primaryPressed: {
     backgroundColor: colors.accentPressed,
   },
   disabled: {
-    opacity: 0.5,
+    opacity: opacity.disabled,
   },
   label: {
-    fontSize: fontSize.body,
+    ...typography.body,
     fontWeight: fontWeight.semibold,
   },
 });
@@ -67,15 +80,8 @@ const variantStyles = StyleSheet.create({
   primary: { backgroundColor: colors.accent },
   secondary: {
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: size.outline,
     borderColor: colors.borderStrong,
-    borderRadius: radius.sm,
   },
-  text: { minHeight: 40, paddingHorizontal: spacing.md },
-});
-
-const labelStyles = StyleSheet.create({
-  primary: { color: colors.onAccent },
-  secondary: { color: colors.text },
-  text: { color: colors.accent },
+  text: { paddingHorizontal: spacing.md },
 });
