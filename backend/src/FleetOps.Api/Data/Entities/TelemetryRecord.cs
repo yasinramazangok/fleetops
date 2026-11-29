@@ -6,7 +6,7 @@ public class TelemetryRecord
     public long Id { get; set; }
     public Guid DroneId { get; set; }
 
-    /// <summary>The flight the message belongs to; null for a message sent while Idle outside any flight.</summary>
+    /// <summary>The flight the message belongs to; null for an in-order Idle message outside a flight, or a late message that falls in no flight's time window (rule 7).</summary>
     public Guid? FlightId { get; set; }
 
     /// <summary>Sender-assigned id, unique per drone; a resend with the same id is a duplicate (rule 4).</summary>

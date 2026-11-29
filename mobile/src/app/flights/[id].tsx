@@ -28,7 +28,7 @@ type LoadResult = { kind: 'ok'; track: TrackPoint[] } | { kind: 'notFound' } | {
 
 /**
  * Flight detail: summary figures and the track on a map. An open flight's track grows with live states, and
- * the track is reloaded once when the flight closes. `404` for a flight of a drone the user may not see.
+ * the track is reloaded once when the flight closes. `404` for an unknown flight or one of a drone the user may not see.
  */
 export default function FlightDetailScreen() {
   const params = useLocalSearchParams<{

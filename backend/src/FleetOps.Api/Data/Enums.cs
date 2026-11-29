@@ -7,7 +7,7 @@ public enum UserRole
     Operator,
 }
 
-/// <summary>What the drone reports it is doing; any value other than Idle means a flight is open.</summary>
+/// <summary>What the drone reports it is doing; on the current state, any value other than Idle means a flight is open.</summary>
 public enum OperationalStatus
 {
     Idle,
@@ -25,7 +25,7 @@ public enum ConnectivityStatus
     Offline,
 }
 
-/// <summary>A flight is InProgress until the Idle message that closes it.</summary>
+/// <summary>A flight is InProgress until the next in-order Idle message closes it.</summary>
 public enum FlightStatus
 {
     InProgress,

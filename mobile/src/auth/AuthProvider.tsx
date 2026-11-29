@@ -19,7 +19,8 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
- * Holds the session: restores it from secure storage on start (checked with `/api/auth/me`), signs in and out,
+ * Holds the session: restores an unexpired session from secure storage on start and refreshes the user with
+ * `/api/auth/me` (a `401` signs out; a network failure keeps the stored session), signs in and out,
  * and signs out on any `401` from an authenticated request.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {

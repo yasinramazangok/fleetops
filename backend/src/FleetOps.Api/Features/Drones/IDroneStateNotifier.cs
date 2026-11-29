@@ -6,6 +6,6 @@ namespace FleetOps.Api.Features.Drones;
 /// </summary>
 public interface IDroneStateNotifier
 {
-    /// <summary>Sends the state to the drone's group; called only after the change is committed.</summary>
+    /// <summary>Pushes the state to every client permitted to see the drone (rule 9); called only after the change is committed.</summary>
     Task DroneStateChangedAsync(DroneStateResponse state);
 }

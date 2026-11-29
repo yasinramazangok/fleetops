@@ -1,6 +1,6 @@
 namespace FleetOps.Api.Data.Entities;
 
-/// <summary>One flight, from the first non-Idle message to the next Idle message (data-model.md rule 7).</summary>
+/// <summary>One flight, from the first in-order non-Idle message to the next in-order Idle message (data-model.md rule 7).</summary>
 public class Flight
 {
     public Guid Id { get; set; }
