@@ -15,6 +15,7 @@ import { useLiveState } from '@/realtime/LiveStateProvider';
 import { strings } from '@/strings';
 import { colors, spacing, typography } from '@/theme';
 
+/** Drone list: the user's visible drones with live state and fleet counters; pull to refresh, sign out. */
 export default function DroneListScreen() {
   const { state: auth, signOut } = useAuth();
   // The live layer loads the snapshot on sign-in and keeps the states current.
@@ -29,12 +30,14 @@ export default function DroneListScreen() {
     [snapshot, states],
   );
 
+  // Pull to refresh: reloads the snapshot while the list stays visible.
   const refresh = useCallback(async () => {
     setRefreshing(true);
     await refreshSnapshot();
     setRefreshing(false);
   }, [refreshSnapshot]);
 
+  // Retry after a failed first load, showing the spinner again.
   const retry = useCallback(async () => {
     setRetrying(true); // back to the loading state
     await refreshSnapshot();
@@ -97,6 +100,7 @@ export default function DroneListScreen() {
   );
 }
 
+// The three fleet counters above the list, and an inline error if the last refresh failed.
 function ListHeader({ drones, error }: { drones: DroneSummary[]; error: string | null }) {
   const { total, airborne, connectivityIssues } = fleetCounters(drones);
 
@@ -116,6 +120,7 @@ function ListHeader({ drones, error }: { drones: DroneSummary[]; error: string |
   );
 }
 
+// Vertical space between two drone cards.
 function Separator() {
   return <View style={styles.separator} />;
 }

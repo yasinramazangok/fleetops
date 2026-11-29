@@ -1,3 +1,4 @@
+// Backend URL resolution: EXPO_PUBLIC_API_URL first, otherwise the Metro host with the backend port.
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { resolveApiUrl } from '../config';

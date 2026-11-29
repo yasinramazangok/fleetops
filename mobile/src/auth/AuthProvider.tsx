@@ -18,15 +18,21 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Holds the session: restores it from secure storage on start (checked with `/api/auth/me`), signs in and out,
+ * and signs out on any `401` from an authenticated request.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
 
+  // Forgets the token and shows the sign-in screen at once, then deletes the stored session.
   const signOut = useCallback(async () => {
     setAccessToken(null);
     setState({ status: 'signedOut' });
     await clearSession();
   }, []);
 
+  // Logs in and stores the session; errors propagate to the sign-in screen.
   const signIn = useCallback(async (email: string, password: string) => {
     const session = await apiRequest<Session>('/api/auth/login', {
       method: 'POST',
@@ -46,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
+    // Restores a stored, unexpired session and refreshes the user; an expired one is deleted.
     async function restore() {
       const stored = await loadSession();
       if (!stored || isExpired(stored)) {
@@ -77,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={{ state, signIn, signOut }}>{children}</AuthContext.Provider>;
 }
 
+/** The auth state and the sign-in/sign-out actions; must be used inside {@link AuthProvider}. */
 export function useAuth(): AuthContextValue {
   const value = useContext(AuthContext);
   if (!value) {

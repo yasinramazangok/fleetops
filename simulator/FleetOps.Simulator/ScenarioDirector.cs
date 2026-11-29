@@ -35,6 +35,7 @@ internal sealed class ScenarioDirector
     private int _nextSignalLossIndex;
     private string? _signalLossTarget; // the drone whose gap is due, until it starts
 
+    /// <summary>Seeds the random source; the first signal-loss gap is due 60 s after <paramref name="startedAt"/>.</summary>
     /// <param name="fleet">Every drone in fleet order with the time it starts sending; sets the signal-loss rotation.</param>
     public ScenarioDirector(
         int seed,
@@ -48,6 +49,10 @@ internal sealed class ScenarioDirector
         _nextSignalLossAt = startedAt + FirstSignalLossAfter;
     }
 
+    /// <summary>
+    /// Decides what this drone sends this tick: nothing during its signal-loss gap, a held-back message after the
+    /// next one (out-of-order), the same message twice (duplicate), or just the current one.
+    /// </summary>
     public TickPlan Plan(TelemetryMessage current, DateTimeOffset now)
     {
         // Always draw, whatever happens below, so later decisions do not depend on this drone's state.
@@ -122,9 +127,11 @@ internal sealed class ScenarioDirector
         return null;
     }
 
+    /// <summary>A plan that sends just this message, optionally tagged.</summary>
     private static TickPlan Send(TelemetryMessage message, string? tag = null) =>
         new([new Outgoing(message, tag)], null);
 
+    /// <summary>This drone's scenario state, created on first use.</summary>
     private DroneScenarioState StateOf(string serialNumber)
     {
         if (!_drones.TryGetValue(serialNumber, out var state))
@@ -136,6 +143,7 @@ internal sealed class ScenarioDirector
         return state;
     }
 
+    /// <summary>Per drone: a message held back for out-of-order delivery, and the end of a running signal-loss gap.</summary>
     private sealed class DroneScenarioState
     {
         public TelemetryMessage? Held { get; set; }

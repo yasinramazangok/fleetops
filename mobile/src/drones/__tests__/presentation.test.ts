@@ -1,3 +1,4 @@
+// Labels, tones and derived figures: status views, battery, counters, time ago, flight duration, track summary.
 import { describe, expect, it } from '@jest/globals';
 
 import { makeDrone, makePoint, makeState } from '@/testing/fixtures';

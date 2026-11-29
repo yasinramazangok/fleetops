@@ -4,6 +4,7 @@
 
 import { strings } from '@/strings';
 
+// Two-digit, zero-padded number for dates and times.
 function pad2(n: number): string {
   return n < 10 ? `0${n}` : String(n);
 }
@@ -41,10 +42,12 @@ export function formatCoordinates(latitude: number, longitude: number): string {
   return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 }
 
+/** Altitude in whole metres, e.g. `30 m`. */
 export function formatAltitude(altitudeM: number): string {
   return strings.units.meters(Math.round(altitudeM));
 }
 
+/** Speed in whole metres per second, e.g. `10 m/s`. */
 export function formatSpeed(speedMps: number): string {
   return strings.units.metersPerSecond(Math.round(speedMps));
 }

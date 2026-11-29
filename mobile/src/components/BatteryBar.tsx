@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 
 type Props = { batteryPct: number };
 
+/** Battery icon, fill bar and percentage, coloured by battery tone; the value is clamped to 0–100. */
 export function BatteryBar({ batteryPct }: Props) {
   const pct = Math.min(100, Math.max(0, Math.round(batteryPct)));
   const tone = batteryTone(pct);

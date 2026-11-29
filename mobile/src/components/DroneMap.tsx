@@ -77,6 +77,7 @@ const FALLBACK_PIN_COLORS: Partial<Record<string, string>> = {
   [colors.status.neutral.solid]: colors.pinFallbackNeutral,
 };
 
+// One marker, drawn or as a native pin depending on DRAWN_MARKERS.
 function MapPin({ marker, iconFontLoaded }: { marker: MapMarker; iconFontLoaded: boolean }) {
   if (!DRAWN_MARKERS) {
     return (

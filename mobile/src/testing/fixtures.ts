@@ -2,6 +2,7 @@
 
 import type { DroneState, DroneSummary, TrackPoint } from '@/drones/types';
 
+/** An Idle, Online drone state at version 1 with a full battery; override what a test needs. */
 export function makeState(overrides: Partial<DroneState> = {}): DroneState {
   return {
     droneId: 'drone-1',
@@ -21,6 +22,7 @@ export function makeState(overrides: Partial<DroneState> = {}): DroneState {
   };
 }
 
+/** A drone list item with the given id and state (null: no telemetry yet). */
 export function makeDrone(id: string, state: DroneState | null): DroneSummary {
   return {
     id,
@@ -33,6 +35,7 @@ export function makeDrone(id: string, state: DroneState | null): DroneSummary {
   };
 }
 
+/** An InFlight track point at the given device time; override what a test needs. */
 export function makePoint(recordedAt: string, overrides: Partial<TrackPoint> = {}): TrackPoint {
   return {
     recordedAt,

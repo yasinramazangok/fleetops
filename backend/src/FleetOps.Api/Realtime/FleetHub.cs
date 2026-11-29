@@ -9,6 +9,7 @@ namespace FleetOps.Api.Realtime;
 /// <summary>Server → client events (api-contract.md §3).</summary>
 public interface IFleetClient
 {
+    /// <summary>A drone's new state; clients apply it only if its version is higher than the one they hold.</summary>
     Task DroneStateChanged(DroneStateResponse state);
 }
 
@@ -17,6 +18,7 @@ public static class FleetGroups
 {
     public const string Admins = "admins";
 
+    /// <summary>The group of one drone, joined by the operators assigned to it.</summary>
     public static string Drone(Guid droneId) => $"drone:{droneId}";
 }
 
@@ -30,6 +32,10 @@ public sealed class FleetHub(DroneAccess droneAccess) : Hub<IFleetClient>
 {
     public const string Path = "/hubs/fleet";
 
+    /// <summary>
+    /// Aborts a connection without readable claims; otherwise joins the admins group or the groups of the visible
+    /// drones (set once per connection), then sends the current states.
+    /// </summary>
     public override async Task OnConnectedAsync()
     {
         var user = Context.User is null ? null : CurrentUser.FromPrincipal(Context.User);

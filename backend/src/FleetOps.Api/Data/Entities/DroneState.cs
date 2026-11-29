@@ -1,5 +1,9 @@
 namespace FleetOps.Api.Data.Entities;
 
+/// <summary>
+/// The last known state of a drone (<c>drone_states</c>), updated only by in-order telemetry (data-model.md rules 6, 8)
+/// and by the connectivity check.
+/// </summary>
 public class DroneState
 {
     public Guid DroneId { get; set; }
@@ -22,6 +26,7 @@ public class DroneState
     /// <summary>Server receive time of the latest applied telemetry; used for staleness.</summary>
     public DateTimeOffset LastReceivedAt { get; set; }
 
+    /// <summary>The open flight, if the drone is airborne; null while Idle.</summary>
     public Guid? CurrentFlightId { get; set; }
 
     public Drone? Drone { get; set; }

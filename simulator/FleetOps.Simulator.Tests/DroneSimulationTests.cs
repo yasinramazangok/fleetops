@@ -1,3 +1,4 @@
+/// <summary>The flight model: phase order, valid value ranges, and the same result for one long gap as for small steps.</summary>
 public sealed class DroneSimulationTests
 {
     private const double HomeLatitude = 36.9;

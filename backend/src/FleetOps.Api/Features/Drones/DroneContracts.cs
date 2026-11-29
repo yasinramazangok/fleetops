@@ -19,6 +19,7 @@ public sealed record DroneStateResponse(
     DateTimeOffset LastReceivedAt,
     Guid? CurrentFlightId)
 {
+    /// <summary>Maps a state entity to the response shape.</summary>
     public static DroneStateResponse From(DroneState state) => new(
         state.DroneId,
         state.Version,

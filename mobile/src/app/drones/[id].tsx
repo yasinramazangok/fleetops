@@ -27,6 +27,10 @@ type Loaded = { drone: DroneDetail; flights: FlightSummary[] };
 
 type LoadResult = { kind: 'ok'; data: Loaded } | { kind: 'notFound' } | { kind: 'error'; error: string };
 
+/**
+ * Drone detail: live state, map with home point, current position and the open flight's track, and recent
+ * flights. Pull to refresh; `404` for a drone that does not exist or is not visible.
+ */
 export default function DroneDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [data, setData] = useState<Loaded | null>(null);
@@ -39,6 +43,7 @@ export default function DroneDetailScreen() {
   // The drone's currentFlightId when the flight list was last loaded.
   const flightsLoadedFor = useRef<string | null>(null);
 
+  // Shows a load result; a failure keeps the data already on screen.
   const apply = useCallback(
     (result: LoadResult) => {
       if (result.kind === 'ok') {
@@ -90,6 +95,7 @@ export default function DroneDetailScreen() {
   const openFlight = useOpenFlightTrack(state);
   const reloadOpenFlight = openFlight.reload;
 
+  // Pull to refresh: reloads the drone, its flights and the open flight's track together.
   const refresh = useCallback(async () => {
     setRefreshing(true);
     const [result] = await Promise.all([loadDrone(id), reloadOpenFlight()]);
@@ -97,6 +103,7 @@ export default function DroneDetailScreen() {
     setRefreshing(false);
   }, [id, apply, reloadOpenFlight]);
 
+  // Retry after a failed first load, showing the loading state again.
   const retry = useCallback(async () => {
     setError(null); // back to the loading state
     apply(await loadDrone(id));
@@ -137,6 +144,7 @@ export default function DroneDetailScreen() {
   );
 }
 
+// Back header with the drone's name, serial and model, and its status badges once it has a state.
 function DroneHeader({ drone, state }: { drone: DroneDetail; state: DroneState | null }) {
   return (
     <ScreenHeader title={drone.name} subtitle={strings.drones.serialAndModel(drone.serialNumber, drone.model)}>
@@ -145,6 +153,7 @@ function DroneHeader({ drone, state }: { drone: DroneDetail; state: DroneState |
   );
 }
 
+// Operational and connectivity badges side by side.
 function StatusBadges({ state }: { state: DroneState }) {
   const operational = operationalStatusView(state.operationalStatus);
   const connectivity = connectivityStatusView(state.connectivityStatus);
@@ -157,6 +166,7 @@ function StatusBadges({ state }: { state: DroneState }) {
   );
 }
 
+// The "current state" section, or "no data" before the first telemetry.
 function CurrentState({ state }: { state: DroneState | null }) {
   return (
     <Section title={strings.droneDetail.currentState}>
@@ -165,6 +175,7 @@ function CurrentState({ state }: { state: DroneState | null }) {
   );
 }
 
+// Battery, altitude, speed, heading, last data and coordinates of the current state.
 function StateDetails({ state }: { state: DroneState }) {
   // Only this part ticks every second, so the map and the flight list are not re-rendered by it.
   const now = useNow();
@@ -201,6 +212,7 @@ type LocationProps = {
   path: readonly TrackPoint[] | null;
 };
 
+// Map with the home point, the current position (one marker when both are in the same place) and the open flight's path.
 function DroneLocation({ drone, state, path }: LocationProps) {
   const home: MapMarker = {
     key: 'home',
@@ -229,6 +241,7 @@ function DroneLocation({ drone, state, path }: LocationProps) {
   );
 }
 
+// The latest flights, newest first; a row opens the flight detail with what the list already knows.
 function RecentFlights({ flights }: { flights: FlightSummary[] }) {
   const router = useRouter();
   // An open flight shows a running duration; otherwise durations are fixed.
@@ -279,6 +292,7 @@ function useOpenFlightTrack(state: DroneState | null) {
   const [loaded, setLoaded] = useState<OpenFlightTrack | null>(null);
   const [failure, setFailure] = useState<{ flightId: string; error: string } | null>(null);
 
+  // Stores a track result together with the flight it belongs to.
   const applyTrack = useCallback((forFlight: string, result: TrackLoadResult) => {
     if (result.ok) {
       setLoaded({ flightId: forFlight, points: result.points });
@@ -299,6 +313,7 @@ function useOpenFlightTrack(state: DroneState | null) {
     };
   }, [flightId, applyTrack]);
 
+  // Refetches the open flight's track (pull to refresh).
   const reload = useCallback(async () => {
     if (flightId !== null) applyTrack(flightId, await loadFlightTrack(flightId));
   }, [flightId, applyTrack]);
@@ -317,6 +332,7 @@ function useOpenFlightTrack(state: DroneState | null) {
   };
 }
 
+// Fetches a track; a failure becomes a Turkish message instead of an exception.
 async function loadFlightTrack(flightId: string): Promise<TrackLoadResult> {
   try {
     return { ok: true, points: await fetchFlightTrack(flightId) };
@@ -325,6 +341,7 @@ async function loadFlightTrack(flightId: string): Promise<TrackLoadResult> {
   }
 }
 
+// Fetches the drone and its flights in parallel; `404` → notFound, anything else → a Turkish error message.
 async function loadDrone(id: string): Promise<LoadResult> {
   try {
     const [drone, flights] = await Promise.all([fetchDrone(id), fetchDroneFlights(id)]);

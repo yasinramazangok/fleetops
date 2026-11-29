@@ -1,3 +1,4 @@
+// Display formatting of dates, durations, headings, coordinates, altitude and speed.
 import { describe, expect, it } from '@jest/globals';
 
 import {

@@ -38,6 +38,10 @@ public sealed class TelemetryIngestionService(
         }
     }
 
+    /// <summary>
+    /// One ingestion attempt, data-model.md rules 3–9: unknown drone → rejected, duplicate → no-op, late message →
+    /// history only (rule 6); otherwise flight boundary, state update, one commit, then the broadcast.
+    /// </summary>
     private async Task<TelemetryIngestResult> IngestOnceAsync(TelemetryMessage message, CancellationToken cancellationToken)
     {
         var messageId = message.MessageId!.Value;
@@ -201,6 +205,7 @@ public sealed class TelemetryIngestionService(
             .Select(f => (Guid?)f.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
+    /// <summary>Rule 8: copies the reading into the current state, marks it Online and increments the version (concurrency token).</summary>
     private static void ApplyTelemetry(
         DroneState state, TelemetryMessage message, OperationalStatus status, DateTimeOffset recordedAt, DateTimeOffset receivedAt)
     {
@@ -217,13 +222,16 @@ public sealed class TelemetryIngestionService(
         state.Version++;
     }
 
+    /// <summary>A concurrent write to the same state: a version conflict, or a second insert of a drone's first state row.</summary>
     private static bool IsStateConflict(DbUpdateException ex) =>
         ex is DbUpdateConcurrencyException || IsUniqueViolation(ex, DroneStatePrimaryKey);
 
+    /// <summary>True if PostgreSQL rejected the save for a unique violation of the named constraint.</summary>
     private static bool IsUniqueViolation(DbUpdateException ex, string constraintName) =>
         ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
         && pg.ConstraintName == constraintName;
 
+    /// <summary>Logs a duplicate at Debug: resends are expected (the gateway retries) and not a problem.</summary>
     private void LogDuplicate(Guid droneId, Guid messageId) =>
         logger.LogDebug("Telemetry message {MessageId} for drone {DroneId} is a duplicate.", messageId, droneId);
 }

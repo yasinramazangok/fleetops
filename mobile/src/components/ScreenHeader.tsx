@@ -36,12 +36,14 @@ export function ScreenHeader({ title, subtitle, children }: Props) {
   );
 }
 
+/** Goes back, or to the drone list when there is nothing to go back to. */
 export function useGoBack(): () => void {
   const router = useRouter();
   // A screen opened directly (deep link, reload) has nothing to go back to.
   return () => (router.canGoBack() ? router.back() : router.replace('/'));
 }
 
+// The back control: arrow and label, a 48 dp touch target.
 function BackButton() {
   const goBack = useGoBack();
 

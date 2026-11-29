@@ -1,5 +1,6 @@
 namespace FleetOps.Api.Data.Entities;
 
+/// <summary>Grants an operator access to one drone; admins see every drone without assignments (ADR-008).</summary>
 public class DroneAssignment
 {
     public Guid UserId { get; set; }

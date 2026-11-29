@@ -1,3 +1,4 @@
+/// <summary>Fleet setup: UAV-05 joins 120 s late, the others start staggered, UAV-03's worn battery only with scenarios on.</summary>
 public sealed class FleetTests
 {
     private static readonly DateTimeOffset Start = new(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);

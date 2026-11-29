@@ -23,6 +23,10 @@ internal static class Fleet
         ("FO-UAV-0005", 36.9070, 34.9020),
     ];
 
+    /// <summary>
+    /// One simulation per drone in fleet order, with its join time: staggered starts, FO-UAV-0005 joining after
+    /// 120 s, and the worn battery for FO-UAV-0003 only when scenarios are on.
+    /// </summary>
     public static (DroneSimulation Simulation, DateTimeOffset JoinsAt)[] Create(
         DateTimeOffset startedAt,
         bool scenariosEnabled)

@@ -3,6 +3,10 @@ using FleetOps.Api.Data;
 
 namespace FleetOps.Api.Features.Telemetry;
 
+/// <summary>
+/// Body of <c>POST /api/telemetry</c> (api-contract.md). Every field is nullable so that a missing value is
+/// reported by <see cref="Validate"/> as a field error instead of failing binding.
+/// </summary>
 public sealed record TelemetryMessage(
     Guid? MessageId,
     string? SerialNumber,
@@ -19,6 +23,10 @@ public sealed record TelemetryMessage(
 
     private static readonly HashSet<string> KnownStatuses = [.. Enum.GetNames<OperationalStatus>()];
 
+    /// <summary>
+    /// Rule 2 (data-model.md): required fields, coordinate/speed/heading/battery ranges, a known status, and a
+    /// device time at most 30 s ahead of <paramref name="now"/>. Returns field errors; empty if valid.
+    /// </summary>
     public Dictionary<string, string[]> Validate(DateTimeOffset now)
     {
         var errors = new Dictionary<string, string[]>();
@@ -61,6 +69,7 @@ public sealed record TelemetryMessage(
         return errors;
     }
 
+    /// <summary>Adds a "required" or "out of range" error for the field; <c>double.MaxValue</c> as max means no upper bound.</summary>
     private static void CheckRange(Dictionary<string, string[]> errors, string field, double? value, double min, double max)
     {
         if (value is null)
@@ -76,11 +85,14 @@ public sealed record TelemetryMessage(
     }
 }
 
+/// <summary>Outcome of ingesting one message; serialized in camelCase in the <c>200</c> response.</summary>
 public enum TelemetryIngestResult
 {
+    /// <summary>In order: stored, current state updated and broadcast.</summary>
     [JsonStringEnumMemberName("accepted")]
     Accepted,
 
+    /// <summary>Already stored (same drone and message id): nothing changed, still a success (rule 4).</summary>
     [JsonStringEnumMemberName("duplicate")]
     Duplicate,
 
@@ -88,7 +100,9 @@ public enum TelemetryIngestResult
     [JsonStringEnumMemberName("outOfOrder")]
     OutOfOrder,
 
+    /// <summary>The serial number is not registered; mapped to <c>422</c>, never serialized (rule 3).</summary>
     UnknownDrone,
 }
 
+/// <summary>The <c>200</c> body of <c>POST /api/telemetry</c>.</summary>
 public sealed record TelemetryIngestResponse(TelemetryIngestResult Result);

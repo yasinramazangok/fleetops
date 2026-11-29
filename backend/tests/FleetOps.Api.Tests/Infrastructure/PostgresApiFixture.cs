@@ -16,12 +16,14 @@ using Testcontainers.PostgreSql;
 
 namespace FleetOps.Api.Tests.Infrastructure;
 
+/// <summary>The xUnit collection that shares one <see cref="PostgresApiFixture"/>; its tests run one after another.</summary>
 [CollectionDefinition(Name)]
 public sealed class DatabaseCollection : ICollectionFixture<PostgresApiFixture>
 {
     public const string Name = "Database";
 }
 
+/// <summary>A user created by the fixture; all test users share <see cref="PostgresApiFixture.Password"/>.</summary>
 public sealed record TestUser(Guid Id, string Email, string DisplayName, UserRole Role);
 
 /// <summary>
@@ -42,6 +44,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
     public TestUser Admin { get; } = new(Guid.CreateVersion7(), "admin@test.local", "Test Admin", UserRole.Admin);
     public TestUser Operator { get; } = new(Guid.CreateVersion7(), "operator@test.local", "Test Operator", UserRole.Operator);
 
+    /// <summary>Starts the container, points the API at it, applies the migrations and adds the fixture users.</summary>
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
@@ -93,6 +96,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         return drone;
     }
 
+    /// <summary>Assigns the drones to the user (operator access).</summary>
     public async Task AssignAsync(TestUser user, params Drone[] drones)
     {
         await using var scope = Factory.Services.CreateAsyncScope();
@@ -143,6 +147,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
             .Build();
     }
 
+    /// <summary>The user entity for a test user, with a normalized email and the hashed shared password.</summary>
     private static User ToEntity(TestUser testUser)
     {
         var user = new User
@@ -158,6 +163,7 @@ public sealed class PostgresApiFixture : IAsyncLifetime
         return user;
     }
 
+    /// <summary>Disposes the API hosts, then the container.</summary>
     public async Task DisposeAsync()
     {
         if (_factory is not null)

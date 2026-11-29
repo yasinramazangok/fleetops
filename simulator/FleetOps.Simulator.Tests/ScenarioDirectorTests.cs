@@ -1,3 +1,7 @@
+/// <summary>
+/// Scenario decisions: determinism per seed, duplicate and out-of-order delivery, and the signal-loss schedule
+/// (first at 60 s, every 3 min, one drone for 20 s, rotating through joined drones); off sends everything unchanged.
+/// </summary>
 public sealed class ScenarioDirectorTests
 {
     private const int Ticks = 2000;

@@ -16,6 +16,7 @@ namespace FleetOps.Api.Tests;
 /// </summary>
 public sealed class FleetOpsApiFactory : WebApplicationFactory<Program>
 {
+    /// <summary>Turns migrate-on-startup off and removes the <see cref="ConnectivityMonitor"/> hosted service.</summary>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(

@@ -23,6 +23,7 @@ import { colors, layout, radius, size, spacing, typography } from '@/theme';
 
 type SignInFieldErrors = { email?: string; password?: string };
 
+/** Sign-in: brand block, email and password fields with per-field errors, and the backend URL in development builds. */
 export default function SignInScreen() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
@@ -33,6 +34,7 @@ export default function SignInScreen() {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
 
+  // Signs in; on success the root layout switches to the drone list, on failure the error is shown.
   async function handleSignIn() {
     setSending(true);
     setError(null);
@@ -129,6 +131,7 @@ export default function SignInScreen() {
   );
 }
 
+// A labelled text field with a focus outline and an optional error below it.
 function Field({ label, error, ...inputProps }: TextInputProps & { label: string; error?: string }) {
   const [focused, setFocused] = useState(false);
 
@@ -150,6 +153,7 @@ function Field({ label, error, ...inputProps }: TextInputProps & { label: string
   );
 }
 
+// The message and field errors for a failed sign-in: config, network, 401 (wrong credentials) or 400 (fields).
 function describeError(e: unknown): { message: string | null; fields: SignInFieldErrors } {
   if (!(e instanceof ApiError)) {
     return { message: strings.common.unexpectedError, fields: {} };

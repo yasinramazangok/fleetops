@@ -6,12 +6,15 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace FleetOps.Api.Features.Auth;
 
+/// <summary>A signed access token and its UTC expiry.</summary>
 public sealed record IssuedToken(string AccessToken, DateTimeOffset ExpiresAt);
 
+/// <summary>Issues HS256 JWTs for signed-in users (ADR-008).</summary>
 public sealed class TokenService(IOptions<JwtOptions> options, TimeProvider timeProvider)
 {
     private static readonly JsonWebTokenHandler Handler = new();
 
+    /// <summary>A token carrying the user's id, email, role and a unique token id, valid for <c>LifetimeHours</c>.</summary>
     public IssuedToken CreateToken(User user)
     {
         var jwt = options.Value;
@@ -39,5 +42,6 @@ public sealed class TokenService(IOptions<JwtOptions> options, TimeProvider time
         return new IssuedToken(Handler.CreateToken(descriptor), expiresAt);
     }
 
+    /// <summary>The symmetric key from the configured secret; shared by issuing and validation so both use the same bytes.</summary>
     public static SymmetricSecurityKey CreateSigningKey(string signingKey) => new(Encoding.UTF8.GetBytes(signingKey));
 }

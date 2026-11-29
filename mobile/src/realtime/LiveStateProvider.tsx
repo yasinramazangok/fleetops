@@ -70,6 +70,7 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   // Changes on sign-out, so a response for the previous session is discarded.
   const sessionRef = useRef(0);
 
+  // Loads the snapshot; a response that arrives after sign-out is ignored.
   const refreshSnapshot = useCallback(async () => {
     const session = sessionRef.current;
     try {
@@ -84,6 +85,7 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Merges a state from a REST response (e.g. drone detail) by version.
   const applyDroneState = useCallback((state: DroneState | null) => {
     if (state) setStates((held) => applyState(held, state));
   }, []);
@@ -112,6 +114,7 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** The live drones, states and connection status; must be used inside {@link LiveStateProvider}. */
 export function useLiveState(): LiveStateValue {
   const value = useContext(LiveStateContext);
   if (!value) {
@@ -136,6 +139,10 @@ function startSession(callbacks: HubCallbacks): { stop: () => void } {
   return apiUrl ? connectToHub(apiUrl, callbacks) : { stop: () => {} };
 }
 
+/**
+ * One SignalR connection with automatic reconnect plus a background retry loop after it gives up. Refetches
+ * the snapshot on connect, on reconnect and when the app returns to the foreground (api-contract.md §3, "Reconnection and state synchronization").
+ */
 function connectToHub(baseUrl: string, { setStates, setConnection, refreshSnapshot }: HubCallbacks) {
   let stopped = false;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -166,6 +173,7 @@ function connectToHub(baseUrl: string, { setStates, setConnection, refreshSnapsh
     scheduleRetry();
   });
 
+  // Starts the connection if it is down; on failure marks it disconnected and schedules a retry.
   async function start() {
     if (stopped || connection.state !== HubConnectionState.Disconnected) return;
     try {
@@ -183,6 +191,7 @@ function connectToHub(baseUrl: string, { setStates, setConnection, refreshSnapsh
     void refreshSnapshot();
   }
 
+  // Cancels a pending retry, if any.
   function clearRetry() {
     if (retryTimer !== null) {
       clearTimeout(retryTimer);
@@ -190,6 +199,7 @@ function connectToHub(baseUrl: string, { setStates, setConnection, refreshSnapsh
     }
   }
 
+  // Next start attempt with exponential backoff (2 s doubling, at most 30 s).
   function scheduleRetry() {
     clearRetry();
     const delay = Math.min(RETRY_BASE_MS * 2 ** retryAttempt, RETRY_MAX_MS);
@@ -214,6 +224,7 @@ function connectToHub(baseUrl: string, { setStates, setConnection, refreshSnapsh
   void start();
 
   return {
+    // Ends the session: no more retries or foreground handling, and the connection is closed.
     stop() {
       stopped = true;
       clearRetry();

@@ -19,6 +19,7 @@ const LOW_BATTERY_PCT = 20;
 // Telemetry arrives about every 2 s; below this an age in seconds is just noise.
 const JUST_NOW_BELOW_S = 5;
 
+/** Label and tone of an operational status: Idle is neutral, every airborne phase is info. */
 export function operationalStatusView(status: OperationalStatus): StatusView {
   return {
     label: strings.labels.operational[status],
@@ -32,10 +33,12 @@ const connectivityTones: Record<ConnectivityStatus, StatusTone> = {
   Offline: 'danger',
 };
 
+/** Label and tone of a connectivity status: Online success, Stale warning, Offline danger. */
 export function connectivityStatusView(status: ConnectivityStatus): StatusView {
   return { label: strings.labels.connectivity[status], tone: connectivityTones[status] };
 }
 
+/** Label and tone of a flight status: in progress is info, completed neutral. */
 export function flightStatusView(status: FlightStatus): StatusView {
   return {
     label: strings.labels.flightStatus[status],
@@ -75,14 +78,17 @@ export function summarizeTrack(points: readonly TrackPoint[]): TrackSummary | nu
   };
 }
 
+/** Turkish label of a user role. */
 export function roleLabel(role: UserRole): string {
   return strings.labels.role[role];
 }
 
+/** True for a drone with a state in any phase other than Idle. */
 export function isAirborne(state: DroneState | null): boolean {
   return state !== null && state.operationalStatus !== 'Idle';
 }
 
+/** True for a drone that is Stale or Offline; a drone without state has no issue yet. */
 export function hasConnectivityIssue(state: DroneState | null): boolean {
   return state !== null && state.connectivityStatus !== 'Online';
 }
@@ -111,6 +117,7 @@ export function counterTone(counter: keyof FleetCounters, count: number): Status
   }
 }
 
+/** Danger below 20 %, otherwise success. */
 export function batteryTone(batteryPct: number): StatusTone {
   return batteryPct < LOW_BATTERY_PCT ? 'danger' : 'success';
 }
@@ -138,6 +145,7 @@ export function batteryIcon(batteryPct: number): BatteryIcon {
   return BATTERY_LEVEL_ICONS[step - 1] ?? 'battery';
 }
 
+/** "Last seen" text: just now under 5 s, then seconds, minutes, hours or days ago. */
 export function formatTimeAgo(isoTimestamp: string, now: number): string {
   const then = Date.parse(isoTimestamp);
   // Device and server clocks can differ slightly; never show a negative age.

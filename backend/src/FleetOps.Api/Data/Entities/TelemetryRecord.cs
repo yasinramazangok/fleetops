@@ -1,10 +1,15 @@
 namespace FleetOps.Api.Data.Entities;
 
+/// <summary>One stored telemetry message (append-only history), including late ones (data-model.md rule 5).</summary>
 public class TelemetryRecord
 {
     public long Id { get; set; }
     public Guid DroneId { get; set; }
+
+    /// <summary>The flight the message belongs to; null for a message sent while Idle outside any flight.</summary>
     public Guid? FlightId { get; set; }
+
+    /// <summary>Sender-assigned id, unique per drone; a resend with the same id is a duplicate (rule 4).</summary>
     public Guid MessageId { get; set; }
 
     /// <summary>Device time.</summary>

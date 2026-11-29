@@ -1,3 +1,4 @@
+// The version rule for live states: only a higher version wins; a snapshot also drops drones no longer visible.
 import { describe, expect, it } from '@jest/globals';
 
 import { makeDrone, makeState } from '@/testing/fixtures';

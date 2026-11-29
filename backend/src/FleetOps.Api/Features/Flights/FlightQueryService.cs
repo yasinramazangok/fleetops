@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FleetOps.Api.Features.Flights;
 
+/// <summary>Read-only flight queries; the drone is checked against <see cref="DroneAccess"/> first, in the database.</summary>
 public sealed class FlightQueryService(DroneAccess access, AppDbContext db)
 {
+    /// <summary>The latest <paramref name="limit"/> flights of a visible drone.</summary>
     /// <returns>
     /// Flights newest first, in-progress ones included; <c>null</c> if the drone does not exist or the user
     /// may not see it — deliberately indistinguishable.
@@ -30,6 +32,7 @@ public sealed class FlightQueryService(DroneAccess access, AppDbContext db)
         return flights.ConvertAll(FlightSummaryResponse.From);
     }
 
+    /// <summary>The track of a flight of a visible drone.</summary>
     /// <returns>
     /// All telemetry records linked to the flight (late points included), ordered by device time;
     /// <c>null</c> if the flight does not exist or belongs to a drone the user may not see.

@@ -66,7 +66,8 @@ Components never reference each other's code. They communicate only through the 
 - English for code, comments, commit messages and docs.
 - Nullable reference types on, warnings treated seriously; `async` all the way; pass `CancellationToken`.
 - Errors as `ProblemDetails`.
-- Keep it simple and readable; prefer clear names over comments; no speculative abstractions.
+- Keep it simple and readable; no speculative abstractions.
+- Every method has a short doc comment (what it does, and why/which rule where it matters); names stay descriptive and comments don't restate the code.
 
 **Tests (required for rules, not optional)**
 - Ingestion: validation, unknown drone, duplicate → idempotent, out-of-order → history only, flight open/close.

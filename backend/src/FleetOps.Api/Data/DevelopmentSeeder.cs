@@ -17,6 +17,7 @@ public static class DevelopmentSeeder
     private const string SprayingModel = "Tarım İHA – İlaçlama";
     private const string MappingModel = "Tarım İHA – Haritalama";
 
+    /// <summary>Seeds an admin, two operators, five drones and the operator assignments, once, into an empty database.</summary>
     /// <returns><c>true</c> if data was seeded; <c>false</c> if users already existed.</returns>
     public static async Task<bool> SeedAsync(AppDbContext db, CancellationToken cancellationToken)
     {
@@ -28,6 +29,7 @@ public static class DevelopmentSeeder
         var now = DateTimeOffset.UtcNow;
         var hasher = new PasswordHasher<User>();
 
+        // A user with a normalized email and the hashed demo password.
         User CreateUser(string email, string displayName, UserRole role)
         {
             var user = new User
@@ -43,6 +45,7 @@ public static class DevelopmentSeeder
             return user;
         }
 
+        // A registered drone with its home point; it has no state until its first telemetry.
         Drone CreateDrone(string serialNumber, string name, string model, double homeLatitude, double homeLongitude) => new()
         {
             Id = Guid.CreateVersion7(),
@@ -54,6 +57,7 @@ public static class DevelopmentSeeder
             CreatedAt = now,
         };
 
+        // Gives an operator access to a drone (the access rule, ADR-008).
         DroneAssignment Assign(User user, Drone drone) => new()
         {
             UserId = user.Id,
