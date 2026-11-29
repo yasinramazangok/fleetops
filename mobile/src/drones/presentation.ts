@@ -15,6 +15,8 @@ import type {
 export type StatusView = { label: string; tone: StatusTone };
 
 const LOW_BATTERY_PCT = 20;
+// Telemetry arrives about every 2 s; below this an age in seconds is just noise.
+const JUST_NOW_BELOW_S = 5;
 
 export function operationalStatusView(status: OperationalStatus): StatusView {
   return {
@@ -92,6 +94,7 @@ export function formatTimeAgo(isoTimestamp: string, now: number): string {
   const then = Date.parse(isoTimestamp);
   // Device and server clocks can differ slightly; never show a negative age.
   const seconds = Number.isNaN(then) ? 0 : Math.max(0, Math.floor((now - then) / 1000));
+  if (seconds < JUST_NOW_BELOW_S) return strings.timeAgo.justNow;
   if (seconds < 60) return strings.timeAgo.seconds(seconds);
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return strings.timeAgo.minutes(minutes);

@@ -16,6 +16,8 @@ import { flightDurationMs, flightStatusView, summarizeTrack, type TrackSummary }
 import { combineIfSamePlace } from '@/drones/region';
 import type { FlightStatus, TrackPoint } from '@/drones/types';
 import { useNow } from '@/drones/useNow';
+import { useLiveState } from '@/realtime/LiveStateProvider';
+import { appendTrackPoint, trackPointFromState } from '@/realtime/liveTrack';
 import { strings } from '@/strings';
 import { colors, fontSize, spacing } from '@/theme';
 
@@ -25,13 +27,33 @@ type FlightParams = { startedAt: string | null; endedAt: string | null; status: 
 type LoadResult = { kind: 'ok'; track: TrackPoint[] } | { kind: 'notFound' } | { kind: 'error'; error: string };
 
 export default function FlightDetailScreen() {
-  const params = useLocalSearchParams<{ id: string; startedAt?: string; endedAt?: string; status?: string }>();
+  const params = useLocalSearchParams<{
+    id: string;
+    droneId?: string;
+    startedAt?: string;
+    endedAt?: string;
+    status?: string;
+  }>();
   const { id } = params;
-  const flight = parseFlightParams(params);
-  const [track, setTrack] = useState<TrackPoint[] | null>(null);
+  const passed = parseFlightParams(params);
+  const [track, setTrack] = useState<readonly TrackPoint[] | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  // The drone's live state, when the drone is known (opened from the drone detail).
+  const { states } = useLiveState();
+  const live = params.droneId ? (states[params.droneId] ?? null) : null;
+  // An open flight whose drone has moved on from it has been closed since the list was loaded.
+  const closed = passed.status === 'InProgress' && live !== null && live.currentFlightId !== id;
+  // End time then falls back to the last track point.
+  const flight: FlightParams = closed ? { ...passed, status: 'Completed', endedAt: null } : passed;
+
+  // While the flight is open, every new telemetry of its drone extends the track.
+  if (track !== null && live !== null && live.currentFlightId === id) {
+    const extended = appendTrackPoint(track, trackPointFromState(live));
+    if (extended !== track) setTrack(extended);
+  }
 
   const apply = useCallback((result: LoadResult) => {
     if (result.kind === 'ok') {
@@ -46,6 +68,7 @@ export default function FlightDetailScreen() {
     }
   }, []);
 
+  // Loads once, and once more when the flight closes, for its complete stored track.
   useEffect(() => {
     let cancelled = false;
     void loadTrack(id).then((result) => {
@@ -54,7 +77,7 @@ export default function FlightDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id, apply]);
+  }, [id, closed, apply]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -151,7 +174,7 @@ function FlightSummarySection({ flight, summary }: { flight: FlightParams; summa
   );
 }
 
-function FlightTrack({ track, inProgress }: { track: TrackPoint[]; inProgress: boolean }) {
+function FlightTrack({ track, inProgress }: { track: readonly TrackPoint[]; inProgress: boolean }) {
   const first = track[0];
   const last = track[track.length - 1];
 
