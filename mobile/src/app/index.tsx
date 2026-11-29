@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Button } from '@/components/Button';
 import { DroneCard } from '@/components/DroneCard';
 import { StatTile } from '@/components/StatTile';
-import { hasConnectivityIssue, isAirborne, roleLabel } from '@/drones/presentation';
+import { fleetCounters, roleLabel } from '@/drones/presentation';
 import type { DroneSummary } from '@/drones/types';
 import { useNow } from '@/drones/useNow';
 import { useLiveState } from '@/realtime/LiveStateProvider';
@@ -98,13 +98,12 @@ export default function DroneListScreen() {
 }
 
 function ListHeader({ drones, error }: { drones: DroneSummary[]; error: string | null }) {
-  const airborne = drones.filter((d) => isAirborne(d.state)).length;
-  const connectivityIssues = drones.filter((d) => hasConnectivityIssue(d.state)).length;
+  const { total, airborne, connectivityIssues } = fleetCounters(drones);
 
   return (
     <View style={styles.listHeader}>
       <View style={styles.counters}>
-        <StatTile label={strings.drones.counterTotal} value={drones.length} />
+        <StatTile label={strings.drones.counterTotal} value={total} />
         <StatTile label={strings.drones.counterAirborne} value={airborne} />
         <StatTile label={strings.drones.counterConnectivityIssue} value={connectivityIssues} />
       </View>
