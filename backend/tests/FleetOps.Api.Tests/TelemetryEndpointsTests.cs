@@ -48,6 +48,51 @@ public sealed class TelemetryEndpointsTests(PostgresApiFixture fixture)
         Assert.Equal(0, await CountRecordsAsync(drone.Id));
     }
 
+    /// <summary>ADR-008: a user token is not a gateway credential, so an operator JWT alone is rejected.</summary>
+    [Fact]
+    public async Task Operator_jwt_without_gateway_key_returns_401()
+    {
+        var operatorUser = await fixture.CreateUserAsync(UserRole.Operator);
+        using var client = await fixture.CreateAuthenticatedClientAsync(operatorUser);
+        var drone = await fixture.CreateDroneAsync();
+
+        var response = await client.PostAsJsonAsync(Endpoint, ValidMessage(drone.SerialNumber));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(0, await CountRecordsAsync(drone.Id));
+        Assert.Null(await GetStateAsync(drone.Id));
+    }
+
+    /// <summary>ADR-008: the admin role does not grant ingestion either; only the gateway key does.</summary>
+    [Fact]
+    public async Task Admin_jwt_without_gateway_key_returns_401()
+    {
+        var admin = await fixture.CreateUserAsync(UserRole.Admin);
+        using var client = await fixture.CreateAuthenticatedClientAsync(admin);
+        var drone = await fixture.CreateDroneAsync();
+
+        var response = await client.PostAsJsonAsync(Endpoint, ValidMessage(drone.SerialNumber));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(0, await CountRecordsAsync(drone.Id));
+        Assert.Null(await GetStateAsync(drone.Id));
+    }
+
+    /// <summary>ADR-008: a valid user JWT does not rescue a wrong gateway key.</summary>
+    [Fact]
+    public async Task User_jwt_with_wrong_gateway_key_returns_401()
+    {
+        var operatorUser = await fixture.CreateUserAsync(UserRole.Operator);
+        using var client = await fixture.CreateAuthenticatedClientAsync(operatorUser);
+        var drone = await fixture.CreateDroneAsync();
+
+        var response = await SendAsync(client, ValidMessage(drone.SerialNumber), "wrong-gateway-key");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(0, await CountRecordsAsync(drone.Id));
+        Assert.Null(await GetStateAsync(drone.Id));
+    }
+
     [Fact]
     public async Task Invalid_battery_returns_400_with_field_error()
     {
